@@ -12,7 +12,7 @@ O foco desta primeira versão é o **DSP**: a interface é a genérica do JUCE
 | Bloco | Circuito real | Como é modelado |
 |---|---|---|
 | Entrada | 12AX7 (V1A/V1B), dois canais com catodo comum 620 Ω ‖ 50 µF | Triodos de Koren + corrente de grade (Child-Langmuir), Newton por amostra |
-| Canal 1 | 220k/220k, capacitor "bright" .001, shunt 22k + .005 | Rede passiva exata (MNA, regra trapezoidal) |
+| Canal 1 | 220k/220k, capacitor "bright" .001, Contour (.0047 + 250k) e Hi Cut (1M + .001) | Rede passiva exata (MNA, regra trapezoidal) |
 | Canal 2 / mixer | Pot 1M alimentado pelo cursor, 100k até o nó do Volume | Idem — inclui a interação real entre os canais |
 | Tonalidade | 12AT7 V2a + seguidor catódico V2b com catodo comum (390 Ω), 12AU7 V3a; Bass/Treble num **laço de realimentação negativa** | Laço inteiro simulado junto (3 válvulas acopladas) |
 | Inversor de fase | 12AU7 V3b catodino (20k/2.2k/20k, grade autopolarizada) | Triodo + acoplamentos .1 µF, grid stoppers 47k, corrente de grade das 807 (bloqueio) |
@@ -34,7 +34,8 @@ esquemático: [docs/MODELO.md](docs/MODELO.md).
 - **Volume Ch 2**: pot de 1 MΩ do canal 2. Ele também carrega o canal 1
   (como no circuito real): com ele no máximo, o Ch 1 fica mais magro.
 - **Bass / Treble**: controles reais do laço de realimentação.
-- **Ch 1 22k/.005 network**: chave desenhada no esquemático junto ao shunt do Ch 1.
+- **Contour**: corte de médios do Ch 1 (.0047 + reostato 250k no meio da ponte 220k/220k).
+- **Hi Cut**: corte de agudos (reostato 1M + .001 no topo do Volume).
 - **Output load**: carga resistiva de 8 Ω (padrão) ou carga reativa do JBL D130.
   A saída é sempre a tensão no secundário do trafo, sem emulação de gabinete:
   use um IR ou plugin de falante depois.

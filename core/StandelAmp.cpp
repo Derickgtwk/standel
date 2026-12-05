@@ -107,7 +107,7 @@ void StandelAmp::build()
         const int in1 = c.node ("in1"), in2 = c.node ("in2"), H = c.node ("H"), K2 = c.node ("K2");
         const int g1a = c.node ("g1a"), g1b = c.node ("g1b"), k1 = c.node ("k1");
         const int p1a = c.node ("p1a"), p1b = c.node ("p1b");
-        const int X = c.node ("X"), M = c.node ("M"), Msh = c.node ("Msh"), Y = c.node ("Y");
+        const int X = c.node ("X"), M = c.node ("M"), Msh = c.node ("Msh"), Y = c.node ("Y"), Hc = c.node ("Hc");
         const int Z = c.node ("Z"), W2 = c.node ("W2"), W1 = c.node ("W1");
 
         c.V (in1, 0); c.V (in2, 0); c.V (H, 0); c.V (K2, 0);
@@ -123,7 +123,13 @@ void StandelAmp::build()
         // channel 1 network
         c.C (p1a, X, 0.02e-6);
         c.R (X, M, 220e3); c.R (M, Y, 220e3); c.C (X, Y, 0.001e-6);
-        hShunt = c.Rvar (M, Msh, 22e3); c.C (Msh, 0, 0.005e-6);
+        // Contour (mid cut): .0047 + 250k rheostat from the 220k/220k midpoint to ground.
+        // (Bob Crooks v.08 draws a fixed 22k + .005 here with a switch; the redrawn
+        // schematic with the Contour/Hi-Cut controls makes it a 250k pot. Contour ~7
+        // reproduces the fixed v.08 network.)
+        hShunt = c.Rvar (M, Msh, 125e3); c.C (Msh, 0, 0.0047e-6);
+        // Hi Cut: 1M rheostat + .001 from the Volume top to ground
+        hHiCut = c.Rvar (Y, Hc, 1e6); c.C (Hc, 0, 0.001e-6);
         // Volume (1M) -> V2a grid
         hVol1Top = c.Rvar (Y, W1, 500e3); hVol1Bot = c.Rvar (W1, 0, 500e3);
         // channel 2: .02 into the wiper of a 1M pot, 100k to the mixer node
@@ -277,7 +283,11 @@ void StandelAmp::applyPots (const AmpParams& p)
     pre->setR (hVol1Bot, std::max (1e6 * v1, 50.0));
     pre->setR (hVol2Top, std::max (1e6 * (1.0 - v2), 50.0));
     pre->setR (hVol2Bot, std::max (1e6 * v2, 50.0));
-    pre->setR (hShunt, p.ch1Shunt ? 22e3 : 1e10);
+    // Contour / Hi Cut: rheostats whose resistance falls as the knob goes up
+    // (Contour ~7 = 22k, i.e. the fixed network of the Bob Crooks v.08).
+    const double ct = 1.0 - std::clamp (p.contour, 0.0, 1.0);
+    pre->setR (hShunt, 250e3 * ct * ct + 100.0);
+    pre->setR (hHiCut, 1e6 * audioTaper (1.0 - p.hiCut) + 100.0);
     // tone pots: linear taper
     tone->setR (hBass, 1e6 * std::clamp (p.bass, 0.0, 1.0) + 100.0);
     const double tr = std::clamp (p.treble, 0.0, 1.0);
@@ -384,7 +394,8 @@ double StandelAmp::process (double x)
         changed |= approach (cur.volume2, target.volume2);
         changed |= approach (cur.bass, target.bass);
         changed |= approach (cur.treble, target.treble);
-        if (cur.ch1Shunt != target.ch1Shunt) { cur.ch1Shunt = target.ch1Shunt; changed = true; }
+        changed |= approach (cur.contour, target.contour);
+        changed |= approach (cur.hiCut, target.hiCut);
         if (cur.d130Load != target.d130Load) { cur.d130Load = target.d130Load; changed = true; }
         cur.input = target.input; cur.cabinet = target.cabinet;
         cur.inputVoltsFS = target.inputVoltsFS; cur.outputGain = target.outputGain;

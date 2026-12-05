@@ -56,7 +56,8 @@ private:
     std::atomic<float>* pVol2 = nullptr;
     std::atomic<float>* pBass = nullptr;
     std::atomic<float>* pTreble = nullptr;
-    std::atomic<float>* pShunt = nullptr;
+    std::atomic<float>* pContour = nullptr;
+    std::atomic<float>* pHiCut = nullptr;
     std::atomic<float>* pLoad = nullptr;
     std::atomic<float>* pOut = nullptr;
     std::atomic<float>* pQuality = nullptr;

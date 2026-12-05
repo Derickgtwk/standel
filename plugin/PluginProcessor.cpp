@@ -14,7 +14,8 @@ StandelProcessor::StandelProcessor()
     pVol2    = apvts.getRawParameterValue ("volume2");
     pBass    = apvts.getRawParameterValue ("bass");
     pTreble  = apvts.getRawParameterValue ("treble");
-    pShunt   = apvts.getRawParameterValue ("ch1Shunt");
+    pContour = apvts.getRawParameterValue ("contour");
+    pHiCut   = apvts.getRawParameterValue ("hiCut");
     pLoad    = apvts.getRawParameterValue ("load");
     pOut     = apvts.getRawParameterValue ("outGain");
     pQuality = apvts.getRawParameterValue ("quality");
@@ -38,7 +39,8 @@ APVTS::ParameterLayout StandelProcessor::createLayout()
     l.add (knob ("volume2", "Volume Ch 2", 0.0f));
     l.add (knob ("bass", "Bass", 5.0f));
     l.add (knob ("treble", "Treble", 5.0f));
-    l.add (std::make_unique<AudioParameterBool> (ParameterID { "ch1Shunt", 1 }, "Ch 1 22k/.005 network", true));
+    l.add (knob ("contour", "Contour", 5.0f));
+    l.add (knob ("hiCut", "Hi Cut", 0.0f));
     l.add (std::make_unique<AudioParameterChoice> (ParameterID { "load", 1 }, "Output load",
                                                     StringArray { "Resistive 8 ohm", "JBL D130 (reactive)" }, 0));
     l.add (std::make_unique<AudioParameterFloat> (ParameterID { "outGain", 1 }, "Output",
@@ -98,7 +100,8 @@ void StandelProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     p.volume2 = pVol2->load() / 10.0;
     p.bass = pBass->load() / 10.0;
     p.treble = pTreble->load() / 10.0;
-    p.ch1Shunt = pShunt->load() > 0.5f;
+    p.contour = pContour->load() / 10.0;
+    p.hiCut = pHiCut->load() / 10.0;
     p.cabinet = false;                 // pure head: no speaker/cabinet emulation
     p.d130Load = pLoad->load() > 0.5f;
     p.outputGain = juce::Decibels::decibelsToGain ((double) pOut->load());

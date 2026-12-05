@@ -10,9 +10,27 @@ Foram enviados três esquemáticos:
 | Standel.jpeg (redesenho colorido) | Variante próxima: 6AV6 na entrada, saída 1625, controles Contour e Hi‑Cut, ajuste de bias | Conferência da topologia (o laço de tonalidade V2a/V2b/V3a, o inversor e a fonte são os mesmos) |
 | MyStandelAmp.jpg | Standel transistorizado posterior (com módulo de vibrato) | **Não é o 25L15** — não foi usado |
 
-O esquemático do Bob Crooks foi escolhido porque é o circuito original e
-porque traz **tensões DC e AC medidas** (sinal de 440 Hz a 1,8 Vac na entrada),
+O esquemático do Bob Crooks foi escolhido como base porque é o circuito
+original e traz **tensões DC e AC medidas** (sinal de 440 Hz a 1,8 Vac na entrada),
 o que permite calibrar e validar o modelo.
+
+### Contour e Hi Cut (do esquemático redesenhado)
+
+O canal 1 dos dois esquemáticos tem a mesma rede: acoplamento, ponte
+220k/220k com capacitor "bright" de .001 e, no meio da ponte, um shunt para
+terra. No v.08 do Bob Crooks esse shunt é fixo (22k + .005, com uma chave
+desenhada ao lado). No esquemático redesenhado ele vira o controle
+**Contour**: .0047 em série com um reostato de 250k, ou seja, um corte de
+médios variável. O mesmo esquemático tem o **Hi Cut**: reostato de 1M + .001
+do topo do Volume para terra. Os dois foram modelados componente a
+componente na rede do canal 1 do 25L15:
+
+- Contour 0 = 250k (quase sem corte), Contour 10 = 0 Ω (corte máximo,
+  ≈ −6 dB em 300–400 Hz). Contour ≈ 7 equivale à rede fixa do v.08.
+- Hi Cut 0 = 1M (sem efeito), Hi Cut 10 = 0 Ω (agudos cortados acima de
+  ~1 kHz).
+
+![Contour e Hi Cut](img/contour_hicut.png)
 
 ## 2. Método: simulação em nível de componente
 
@@ -168,9 +186,9 @@ rede do Ch 1 — é assim que o circuito é desenhado.
 
 ## 4. Pontos incertos (para revisar com o amp real)
 
-- **Chave junto ao shunt 22k/.005 do Ch 1**: o desenho mostra um contato
-  solto. Foi modelada como "liga/desliga o shunt" (padrão: ligado, como
-  desenhado).
+- **Contour / Hi Cut**: vêm do esquemático redesenhado; a curva dos
+  potenciômetros (taper) não está indicada, então foi escolhida para espalhar
+  o efeito ao longo do knob.
 - **Nomes dos volumes**: o pot de 1M na grade de V2a atua como volume do Ch 1 e
   geral; o pot alimentado pelo cursor é o volume do Ch 2.
 - **Carga D130 (opcional)**: parâmetros típicos de catálogo (fs ≈ 40 Hz,

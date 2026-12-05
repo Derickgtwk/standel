@@ -53,7 +53,8 @@ static Opts parse (int argc, char** argv)
         else if (a == "--treble") o.p.treble = std::stod (next()) / 10.0;
         else if (a == "--input") { auto v = next(); o.p.input = v == "1" ? 0 : v == "2" ? 1 : 2; }
         else if (a == "--fs") o.fs = std::stod (next());
-        else if (a == "--noshunt") o.p.ch1Shunt = false;
+        else if (a == "--contour") o.p.contour = std::stod (next()) / 10.0;
+        else if (a == "--hicut") o.p.hiCut = std::stod (next()) / 10.0;
         else if (a == "--nocab") o.p.cabinet = false;
         else if (a == "--cab") o.p.cabinet = true;
         else if (a == "--d130") o.p.d130Load = true;

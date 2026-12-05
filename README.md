@@ -1,6 +1,6 @@
 # Standel 25L15 — plugin de simulação em nível de componente
 
-Plugin de áudio (VST3 / AU / Standalone, JUCE) que simula o amplificador
+Plugin de áudio (VST3 / AU / Standalone, JUCE) que simula a cabeça do amplificador
 valvulado **Standel 25L15** (projeto original de Bob Crooks, 10/1953)
 componente por componente, a partir do esquemático "Standel 25L15 V.08".
 
@@ -18,7 +18,7 @@ O foco desta primeira versão é o **DSP**: a interface é a genérica do JUCE
 | Inversor de fase | 12AU7 V3b catodino (20k/2.2k/20k, grade autopolarizada) | Triodo + acoplamentos .1 µF, grid stoppers 47k, corrente de grade das 807 (bloqueio) |
 | Potência | 2 × 807 push-pull, polarização catódica sem bypass, telas a B+ por 100 Ω, sem NFB | Tetrodo de Koren (807 ≈ 6L6) com desvio de corrente para a tela no joelho |
 | Transformador de saída | ≈ 6,6 kΩ : 8 Ω | Transformador ideal + indutância de magnetização + dispersão + resistência dos enrolamentos + capacitância |
-| Alto-falante | JBL D130 15" | Modelo elétrico (Re, Le, RLC mocional) como carga real do amp + pressão acústica a partir da aceleração do cone |
+| Carga | 8 Ω no secundário | Resistiva por padrão (cabeça pura, sem emulação de falante); carga reativa do JBL D130 opcional |
 | Fonte | 5U4, resistor 235 Ω, choques 1,5 H e 15 H, desacoplamentos | Circuito completo → *sag* e interação entre estágios |
 
 Detalhes da modelagem, calibração e validação contra as tensões medidas no
@@ -35,8 +35,9 @@ esquemático: [docs/MODELO.md](docs/MODELO.md).
   (como no circuito real): com ele no máximo, o Ch 1 fica mais magro.
 - **Bass / Treble**: controles reais do laço de realimentação.
 - **Ch 1 22k/.005 network**: chave desenhada no esquemático junto ao shunt do Ch 1.
-- **JBL D130 cabinet**: liga a resposta acústica do D130; desligado entrega a
-  tensão nos terminais do falante (para usar com IR externo).
+- **Output load**: carga resistiva de 8 Ω (padrão) ou carga reativa do JBL D130.
+  A saída é sempre a tensão no secundário do trafo, sem emulação de gabinete:
+  use um IR ou plugin de falante depois.
 - **Output**, **Oversampling** (1x / 2x / 4x).
 
 ## Compilar

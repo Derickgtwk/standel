@@ -235,9 +235,13 @@ void StandelAmp::build()
         const double Res = Re * Qms / Qes;
         const double Lces = Res / (2 * kPi * fsp * Qms);
         const double Cmes = 1.0 / ((2 * kPi * fsp) * (2 * kPi * fsp) * Lces);
-        c.R (SP, V1n, Re);
+        // Load selection: nominal 8R resistor (default, "head into a load box")
+        // or the reactive D130 below (switched with two variable resistors).
+        hLoadRes = c.Rvar (SP, 0, 8.0);
+        hLoadSpk = c.Rvar (SP, V1n, 1e9);
         c.L (V1n, Vm, Le); c.R (V1n, Vm, Rle);
         c.R (Vm, 0, Res); c.L (Vm, 0, Lces); c.C (Vm, 0, Cmes);
+        loadRe = Re;
 
         c.outV (Vm); c.outV (SP); c.outV (K); c.outV (PT); c.outV (PB);
         c.outI (io::pwrB); c.outI (io::pwrD);
@@ -286,6 +290,8 @@ void StandelAmp::applyPots (const AmpParams& p)
     const double tr = std::clamp (p.treble, 0.0, 1.0);
     tone->setR (hTrebTop, std::max (50e3 * (1.0 - tr), 20.0));
     tone->setR (hTrebBot, std::max (50e3 * tr, 20.0));
+    pwr->setR (hLoadRes, p.d130Load ? 1e9 : 8.0);
+    pwr->setR (hLoadSpk, p.d130Load ? loadRe : 1e9);
 }
 
 void StandelAmp::setParams (const AmpParams& p) { target = p; }
@@ -386,6 +392,7 @@ double StandelAmp::process (double x)
         changed |= approach (cur.bass, target.bass);
         changed |= approach (cur.treble, target.treble);
         if (cur.ch1Shunt != target.ch1Shunt) { cur.ch1Shunt = target.ch1Shunt; changed = true; }
+        if (cur.d130Load != target.d130Load) { cur.d130Load = target.d130Load; changed = true; }
         cur.input = target.input; cur.cabinet = target.cabinet;
         cur.inputVoltsFS = target.inputVoltsFS; cur.outputGain = target.outputGain;
         if (changed) applyPots (cur);
@@ -440,7 +447,8 @@ double StandelAmp::process (double x)
     else
     {
         prevMot = y4[io::pwrMot];
-        out = dcBlock.process (y4[io::pwrSP]) * (1.0 / 9.0);
+        // secondary voltage, scaled so full power (~25 V peak) is about -3 dBFS
+        out = dcBlock.process (y4[io::pwrSP]) * (1.0 / 36.0);
     }
     if (probesOn) updateProbes();
     return out * cur.outputGain;

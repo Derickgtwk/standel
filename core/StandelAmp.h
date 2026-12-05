@@ -39,7 +39,8 @@ struct AmpParams
     double treble = 0.5;      // 0..1
     int    input = 0;         // 0 = ch1 jack, 1 = ch2 jack, 2 = both
     bool   ch1Shunt = true;   // 22k + .005 shunt in ch1 network (switch on schematic)
-    bool   cabinet = true;    // D130 acoustic model; false = speaker-terminal voltage
+    bool   cabinet = false;   // D130 acoustic model (off = output-transformer secondary, i.e. a head into a load)
+    bool   d130Load = false;  // false: resistive 8R load; true: JBL D130 reactive electrical load
     double inputVoltsFS = 2.0;// volts (peak) at the jack for a 0 dBFS sample
     double outputGain = 1.0;  // linear
 };
@@ -122,6 +123,8 @@ private:
     // variable resistors
     int hVol1Top = -1, hVol1Bot = -1, hVol2Top = -1, hVol2Bot = -1, hShunt = -1;
     int hBass = -1, hTrebTop = -1, hTrebBot = -1;
+    int hLoadRes = -1, hLoadSpk = -1;
+    double loadRe = 5.8;
 
     // block i/o
     std::array<double, 8> u1{}, u2{}, u3{}, u4{}, u5{};

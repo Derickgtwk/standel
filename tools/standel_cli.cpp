@@ -52,6 +52,8 @@ static Opts parse (int argc, char** argv)
         else if (a == "--fs") o.fs = std::stod (next());
         else if (a == "--noshunt") o.p.ch1Shunt = false;
         else if (a == "--nocab") o.p.cabinet = false;
+        else if (a == "--cab") o.p.cabinet = true;
+        else if (a == "--d130") o.p.d130Load = true;
         else if (a == "--vin") o.vin = std::stod (next());
         else if (a == "--freq") o.freq = std::stod (next());
         else if (a == "--level") o.levelDb = std::stod (next());

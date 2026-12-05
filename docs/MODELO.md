@@ -63,20 +63,21 @@ O amp é dividido em 5 blocos que trocam tensões a cada amostra:
   com o "joelho" suavizado e desvio de corrente para a tela quando a placa
   desce (comportamento real que o modelo original omite).
 
-### Alto-falante e gabinete
+### Saída: cabeça pura (padrão)
 
-O D130 entra de duas formas:
+O plugin funciona como **cabeça**: a saída é a tensão no secundário do
+transformador de saída, com uma **carga resistiva de 8 Ω** (como numa load box).
+Não há emulação de falante nem de gabinete; a resposta do falante fica para
+um IR ou plugin separado.
 
-- **Eletricamente**, como carga do transformador (Re, Le com perdas, RLC
-  mocional). Como o amp é pentodo sem NFB (alta impedância de saída), a
-  impedância do falante molda a resposta: ressonância grave reforçada e
-  agudos subindo nos terminais — isso faz parte do som do 25L15.
-- **Acusticamente**, a pressão é calculada da aceleração do cone (derivada da
-  FEM mocional), com filtros para o domo de alumínio (presença ~2,6 kHz),
-  quebra do cone (~5,5 kHz) e cancelamento de gabinete aberto (~85 Hz).
+Opcionalmente ("Output load" = JBL D130), o secundário pode ser carregado pelo
+modelo elétrico do D130 (Re, Le com perdas, RLC mocional). Como o amp é
+pentodo sem NFB, essa carga reativa muda a resposta (ressonância grave e
+agudos subindo nos terminais). Ela vem desligada.
 
-Com "JBL D130 cabinet" desligado a saída é a tensão nos terminais do falante,
-para usar com um IR externo.
+O motor ainda contém um modelo acústico do D130 (pressão pela aceleração do
+cone), acessível só pela ferramenta de linha de comando (`--cab`); o plugin não
+o usa.
 
 ## 3. Calibração
 
@@ -139,14 +140,14 @@ Limpo e dominado por 2ª harmônica em baixo nível; a 3ª cresce quando o
 push-pull e a fonte começam a comprimir. ≈ 8 W com 1,6 % THD, ≈ 19 W com 3,5 %,
 satura em ~35–40 W de pico nos terminais com o B+ cedendo (480 → 468 V).
 
-### Headroom por posição do Volume (Ch 1, Volume Ch 2 em 0, 220 Hz)
+### Headroom por posição do Volume (Ch 1, Volume Ch 2 em 0, 220 Hz, carga 8 Ω)
 
 | Volume | 0,3 V pico (captador vintage) | 0,5 V pico (captador forte) |
 |---|---|---|
-| 3 | 0,4 W, 1,0 % THD | 1 W, 1,6 % |
-| 5 | 3,4 W, 1,2 % | 8,6 W, 2,1 % |
-| 7 | 18 W, 3,2 % | 32 W, 6,8 % (começa a quebrar) |
-| 10 | ~44 W, 15 % (saturado) | ~44 W, 21 % |
+| 3 | 0,2 W, 1,6 % THD | 0,6 W, 2,6 % |
+| 5 | 2 W, 1,9 % | 5 W, 3,4 % |
+| 7 | 11 W, 5,7 % (começa a quebrar) | 20 W, 12 % |
+| 10 | ~34 W, 24 % (saturado) | ~34 W, 32 % |
 
 O ganho até as grades das 807 está ancorado nas tensões medidas no
 esquemático (55 Vac na placa de V1A e 28 Vac nas grades das 807 com 1,8 Vac
@@ -158,8 +159,10 @@ Volume 10 já leva as 807 ao limite.
 
 ![Resposta](img/resposta.png)
 
-À esquerda, a família de curvas Bass/Treble; à direita, a saída acústica por
-canal. O Ch 1 é brilhante (capacitor .001 e o shunt 22k/.005 escavam os
+À esquerda, a família de curvas Bass/Treble (medida com a carga do D130;
+com a carga resistiva padrão o pico grave em ~85 Hz e a subida acima de 2 kHz
+devidos ao falante não aparecem); à direita, a saída acústica por canal
+(modelo acústico, não usado pelo plugin). O Ch 1 é brilhante (capacitor .001 e o shunt 22k/.005 escavam os
 médios); o Ch 2 é escuro porque passa por alta impedância e é carregado pela
 rede do Ch 1 — é assim que o circuito é desenhado.
 
@@ -170,8 +173,8 @@ rede do Ch 1 — é assim que o circuito é desenhado.
   desenhado).
 - **Nomes dos volumes**: o pot de 1M na grade de V2a atua como volume do Ch 1 e
   geral; o pot alimentado pelo cursor é o volume do Ch 2.
-- **D130 e gabinete**: parâmetros típicos de catálogo (fs ≈ 40 Hz, Qms 4,
-  Qes 0,14, versão 8 Ω como no esquemático); gabinete aberto assumido.
+- **Carga D130 (opcional)**: parâmetros típicos de catálogo (fs ≈ 40 Hz,
+  Qms 4, Qes 0,14, versão 8 Ω como no esquemático).
 - **Transformador de saída**: "possivelmente 6,6 kΩ" no esquemático;
   indutância do primário (40 H), dispersão e capacitância são estimativas
   típicas. Saturação do núcleo ainda não é modelada.
@@ -186,6 +189,5 @@ Medido num vCPU de nuvem (as CPUs de desktop costumam ser mais rápidas):
 ## 6. Próximos passos sugeridos
 
 - GUI definitiva.
-- Carregador de IR para gabinetes/microfones reais.
 - Saturação do transformador de saída e do choque.
 - Recalibrar com medições do seu amp (tensões DC por nó), se disponível.

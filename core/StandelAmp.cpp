@@ -435,12 +435,12 @@ double StandelAmp::process (double x)
         a = cabPk2.process (a);
         a = cabLP.process (a);
         a = cabLP1.process (a);
-        out = a * (1.0 / 25.0);
+        out = a * (1.0 / 9.0);
     }
     else
     {
         prevMot = y4[io::pwrMot];
-        out = dcBlock.process (y4[io::pwrSP]) * (1.0 / 25.0);
+        out = dcBlock.process (y4[io::pwrSP]) * (1.0 / 9.0);
     }
     if (probesOn) updateProbes();
     return out * cur.outputGain;

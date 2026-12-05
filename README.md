@@ -27,7 +27,9 @@ esquemático: [docs/MODELO.md](docs/MODELO.md).
 ## Controles
 
 - **Input jack**: Ch 1 (brilhante), Ch 2, ou os dois.
-- **Input level**: ganho digital antes do amp (0 dBFS = 2 V de pico no jack).
+- **Input level**: ganho digital antes do amp (0 dBFS = 2 V de pico no jack). Um
+  captador single-coil vintage dá ~0,2–0,4 V de pico; um DI gravado com pico em
+  −12 dBFS já equivale a 0,5 V. Se o DI estiver muito quente, baixe aqui.
 - **Volume**: pot de 1 MΩ na grade de V2a (volume geral e do Ch 1).
 - **Volume Ch 2**: pot de 1 MΩ do canal 2. Ele também carrega o canal 1
   (como no circuito real): com ele no máximo, o Ch 1 fica mais magro.

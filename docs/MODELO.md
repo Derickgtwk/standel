@@ -139,6 +139,21 @@ Limpo e dominado por 2ª harmônica em baixo nível; a 3ª cresce quando o
 push-pull e a fonte começam a comprimir. ≈ 8 W com 1,6 % THD, ≈ 19 W com 3,5 %,
 satura em ~35–40 W de pico nos terminais com o B+ cedendo (480 → 468 V).
 
+### Headroom por posição do Volume (Ch 1, Volume Ch 2 em 0, 220 Hz)
+
+| Volume | 0,3 V pico (captador vintage) | 0,5 V pico (captador forte) |
+|---|---|---|
+| 3 | 0,4 W, 1,0 % THD | 1 W, 1,6 % |
+| 5 | 3,4 W, 1,2 % | 8,6 W, 2,1 % |
+| 7 | 18 W, 3,2 % | 32 W, 6,8 % (começa a quebrar) |
+| 10 | ~44 W, 15 % (saturado) | ~44 W, 21 % |
+
+O ganho até as grades das 807 está ancorado nas tensões medidas no
+esquemático (55 Vac na placa de V1A e 28 Vac nas grades das 807 com 1,8 Vac
+na entrada). Por isso o modelo é limpo até a metade do Volume e só satura do
+7 para cima, como um amp sem master volume da época. Com 0,3 V de pico, o
+Volume 10 já leva as 807 ao limite.
+
 ### Resposta dos controles
 
 ![Resposta](img/resposta.png)

@@ -4,9 +4,10 @@
 // schematic (with measured DC/AC voltages).
 //
 // Signal chain, all simulated at component level:
-//   Block 1  V1 12AX7 (two input channels, shared bypassed cathode)
-//            -> ch1 network (220k/220k, .001 bright cap, 22k+.005 shunt)
-//            -> ch2 volume (wiper-fed 1M) -> 100k mixer -> Volume 1M -> V2a grid
+//   Block 1  V1A 12AX7 (channel 1 only; channel 2 and the mixer are removed
+//            and replaced by their fixed DC/AC equivalents, i.e. Ch2 Volume at 0)
+//            -> ch1 network (220k/220k, .001 bright cap, Contour, Hi Cut)
+//            -> Volume 1M -> V2a grid
 //   Block 2  12AT7 V2a gain stage + V2b cathode follower sharing an
 //            unbypassed 390R cathode; 12AU7 V3a recovery stage; the Bass/Treble
 //            network is a frequency-selective NEGATIVE FEEDBACK loop from the
@@ -33,11 +34,9 @@ namespace standel {
 
 struct AmpParams
 {
-    double volume1 = 0.6;     // 0..1  "Volume" (1M at V2a grid, also master for ch2)
-    double volume2 = 0.6;     // 0..1  ch2 volume (1M, wiper-fed)
+    double volume1 = 0.6;     // 0..1  "Volume" (1M at V2a grid)
     double bass = 0.5;        // 0..1
     double treble = 0.5;      // 0..1
-    int    input = 0;         // 0 = ch1 jack, 1 = ch2 jack, 2 = both
     double contour = 0.5;     // 0..1  Contour (mid cut): 250k rheostat + .0047 from the 220k/220k midpoint
     double hiCut = 0.0;       // 0..1  Hi Cut: 1M rheostat + .001 from the Volume top to ground
     bool   cabinet = false;   // D130 acoustic model (off = output-transformer secondary, i.e. a head into a load)
@@ -93,7 +92,7 @@ public:
     // ---- probes (for tests / metering), volts --------------------------
     enum Probe
     {
-        pV2aGrid, pV1aPlate, pV1bPlate, pCh1Mid, pMixNode, pCh2Top,
+        pV2aGrid, pV1aPlate, pCh1Mid, pVolTop,
         pV807GridA, pV807GridB, pV2Cathode, pV2aPlate, pV3aGrid, pV3aPlate, pV2bGrid,
         pV3bPlate, pV3bCathOut,
         pSpeaker, pMotional, pK807, pPlateA, pPlateB,
@@ -122,7 +121,7 @@ private:
     int psuCounter = 0;
     std::array<double, 8> psuAcc{};
     // variable resistors
-    int hVol1Top = -1, hVol1Bot = -1, hVol2Top = -1, hVol2Bot = -1, hShunt = -1, hHiCut = -1;
+    int hVol1Top = -1, hVol1Bot = -1, hShunt = -1, hHiCut = -1;
     int hBass = -1, hTrebTop = -1, hTrebBot = -1;
     int hLoadRes = -1, hLoadSpk = -1;
     double loadRe = 5.8;

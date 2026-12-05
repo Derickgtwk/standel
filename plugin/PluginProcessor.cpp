@@ -8,10 +8,8 @@ StandelProcessor::StandelProcessor()
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "STANDEL", createLayout())
 {
-    pInput   = apvts.getRawParameterValue ("input");
     pInGain  = apvts.getRawParameterValue ("inGain");
     pVol1    = apvts.getRawParameterValue ("volume1");
-    pVol2    = apvts.getRawParameterValue ("volume2");
     pBass    = apvts.getRawParameterValue ("bass");
     pTreble  = apvts.getRawParameterValue ("treble");
     pContour = apvts.getRawParameterValue ("contour");
@@ -30,13 +28,10 @@ APVTS::ParameterLayout StandelProcessor::createLayout()
         return std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, name,
                                                       NormalisableRange<float> (0.0f, 10.0f, 0.01f), def);
     };
-    l.add (std::make_unique<AudioParameterChoice> (ParameterID { "input", 1 }, "Input jack",
-                                                    StringArray { "Ch 1 (bright)", "Ch 2", "Ch 1 + Ch 2" }, 0));
     l.add (std::make_unique<AudioParameterFloat> (ParameterID { "inGain", 1 }, "Input level",
                                                   NormalisableRange<float> (-24.0f, 24.0f, 0.1f), 0.0f,
                                                   AudioParameterFloatAttributes().withLabel ("dB")));
     l.add (knob ("volume1", "Volume", 5.0f));
-    l.add (knob ("volume2", "Volume Ch 2", 0.0f));
     l.add (knob ("bass", "Bass", 5.0f));
     l.add (knob ("treble", "Treble", 5.0f));
     l.add (knob ("contour", "Contour", 5.0f));
@@ -94,10 +89,8 @@ void StandelProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     auto& os = *oversamplers[(size_t) q];
 
     standel::AmpParams p;
-    p.input = (int) pInput->load();
     p.inputVoltsFS = 2.0 * juce::Decibels::decibelsToGain ((double) pInGain->load());
     p.volume1 = pVol1->load() / 10.0;
-    p.volume2 = pVol2->load() / 10.0;
     p.bass = pBass->load() / 10.0;
     p.treble = pTreble->load() / 10.0;
     p.contour = pContour->load() / 10.0;

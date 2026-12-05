@@ -39,7 +39,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           ./build/standel_cli dc
-          ./build/standel_cli ac --input 1 --vol1 5 --vol2 0
+          ./build/standel_cli ac --vol1 5
           ./build/plugin/StandelPluginSmokeTest_artefacts/Release/StandelPluginSmokeTest
 
       - name: Upload plugin

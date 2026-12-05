@@ -8,7 +8,7 @@
 //   standel_cli bench [opts]               CPU benchmark
 //   standel_cli render in.wav out.wav [opts]
 //
-// opts: --vol1 x --vol2 x --bass x --treble x (0..10) --input 1|2|both
+// opts: --vol1 x --bass x --treble x --contour x --hicut x (0..10)
 //       --fs rate --noshunt --nocab --vin volts --level dB
 #include "../core/StandelAmp.h"
 
@@ -42,16 +42,14 @@ struct Opts
 static Opts parse (int argc, char** argv)
 {
     Opts o;
-    o.p.volume1 = 1.0; o.p.volume2 = 1.0; o.p.bass = 0.5; o.p.treble = 0.5;
+    o.p.volume1 = 1.0; o.p.bass = 0.5; o.p.treble = 0.5;
     for (int i = 2; i < argc; ++i)
     {
         std::string a = argv[i];
         auto next = [&] { return std::string (argv[++i]); };
         if (a == "--vol1") o.p.volume1 = std::stod (next()) / 10.0;
-        else if (a == "--vol2") o.p.volume2 = std::stod (next()) / 10.0;
         else if (a == "--bass") o.p.bass = std::stod (next()) / 10.0;
         else if (a == "--treble") o.p.treble = std::stod (next()) / 10.0;
-        else if (a == "--input") { auto v = next(); o.p.input = v == "1" ? 0 : v == "2" ? 1 : 2; }
         else if (a == "--fs") o.fs = std::stod (next());
         else if (a == "--contour") o.p.contour = std::stod (next()) / 10.0;
         else if (a == "--hicut") o.p.hiCut = std::stod (next()) / 10.0;
@@ -76,7 +74,7 @@ static void cmdDC (Opts& o)
     struct Row { StandelAmp::Probe p; double meas; };
     // Values printed on the Bob Crooks v.08 schematic
     const Row rows[] = {
-        { StandelAmp::pV1aPlate, 210 }, { StandelAmp::pV1bPlate, 150 },
+        { StandelAmp::pV1aPlate, 210 },
         { StandelAmp::pV2aPlate, 205 }, { StandelAmp::pV2Cathode, NAN },
         { StandelAmp::pV3aPlate, 157 }, { StandelAmp::pV3bPlate, 283 },
         { StandelAmp::pV3bCathOut, NAN }, { StandelAmp::pK807, NAN },
@@ -114,15 +112,15 @@ static void cmdAC (Opts& o)
     }
     struct Row { StandelAmp::Probe p; double meas; };
     const Row rows[] = {
-        { StandelAmp::pV1aPlate, 55 }, { StandelAmp::pCh1Mid, 18 }, { StandelAmp::pMixNode, 8 },
-        { StandelAmp::pV1bPlate, 53 }, { StandelAmp::pCh2Top, 32 }, { StandelAmp::pV2aGrid, NAN },
+        { StandelAmp::pV1aPlate, 55 }, { StandelAmp::pCh1Mid, 18 }, { StandelAmp::pVolTop, 8 },
+        { StandelAmp::pV2aGrid, NAN },
         { StandelAmp::pV2aPlate, 75 }, { StandelAmp::pV3aGrid, 1.6 }, { StandelAmp::pV2bGrid, 1.5 },
         { StandelAmp::pV3aPlate, 2 }, { StandelAmp::pV3bPlate, 28 }, { StandelAmp::pV3bCathOut, 28 },
         { StandelAmp::pV807GridA, 28 }, { StandelAmp::pV807GridB, 28 }, { StandelAmp::pSpeaker, NAN },
         { StandelAmp::pRailB, NAN }, { StandelAmp::pK807, NAN },
     };
-    std::printf ("440 Hz, %.2f Vrms in, input=%d vol1=%.1f vol2=%.1f bass=%.1f treble=%.1f\n",
-                 o.vin, o.p.input, o.p.volume1 * 10, o.p.volume2 * 10, o.p.bass * 10, o.p.treble * 10);
+    std::printf ("440 Hz, %.2f Vrms in, vol=%.1f bass=%.1f treble=%.1f\n",
+                 o.vin, o.p.volume1 * 10, o.p.bass * 10, o.p.treble * 10);
     std::printf ("%-28s %10s %10s %10s\n", "node", "AC rms", "schematic", "DC mean");
     for (auto& r : rows)
     {

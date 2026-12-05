@@ -47,8 +47,8 @@ static double audioTaper (double x)
 // Outputs are ordered "needed by the simulation" first, then probes.
 namespace io {
 // pre: V1 + channel networks + volume
-enum { preIn1, preIn2, preH, preK2 };
-enum { preW1, preIH, nPre, preP1a = nPre, preP1b, preM, preY, preZ };
+enum { preIn1, preH, preK2 };
+enum { preW1, preIH, nPre, preP1a = nPre, preM, preY };
 // tone: V2a/V2b/V3a feedback loop
 enum { toneG2a, toneF, tone288 };
 enum { toneP3a, toneK2, toneIF, toneI288, nTone, toneP2a = nTone, toneG3a, toneG2b };
@@ -100,26 +100,31 @@ void StandelAmp::setProbesEnabled (bool on)
 void StandelAmp::build()
 {
     using std::make_unique;
-    // ============================================================ Block 1: input stage + mixer
+    // ============================================================ Block 1: input stage (channel 1 only)
     pre = make_unique<Circuit> ("pre");
     {
         Circuit& c = *pre;
-        const int in1 = c.node ("in1"), in2 = c.node ("in2"), H = c.node ("H"), K2 = c.node ("K2");
-        const int g1a = c.node ("g1a"), g1b = c.node ("g1b"), k1 = c.node ("k1");
-        const int p1a = c.node ("p1a"), p1b = c.node ("p1b");
+        const int in1 = c.node ("in1"), H = c.node ("H"), K2 = c.node ("K2");
+        const int g1a = c.node ("g1a"), k1 = c.node ("k1"), p1a = c.node ("p1a");
         const int X = c.node ("X"), M = c.node ("M"), Msh = c.node ("Msh"), Y = c.node ("Y"), Hc = c.node ("Hc");
-        const int Z = c.node ("Z"), W2 = c.node ("W2"), W1 = c.node ("W1");
+        const int W1 = c.node ("W1");
 
-        c.V (in1, 0); c.V (in2, 0); c.V (H, 0); c.V (K2, 0);
-        // inputs: .01 coupling, 2M / 470k grid leaks
+        c.V (in1, 0); c.V (H, 0); c.V (K2, 0);
+        // input: .01 coupling, 2M grid leak
         c.C (in1, g1a, 0.01e-6); c.R (g1a, 0, 2.0e6);
-        c.C (in2, g1b, 0.01e-6); c.R (g1b, 0, 470e3);
-        // shared cathode 620R || 50uF
-        c.R (k1, 0, 620.0); c.C (k1, 0, 50e-6);
-        // plate loads
-        c.R (H, p1a, 100e3); c.R (H, p1b, 100e3);
+        // The real amp has a second channel on the other half of V1, sharing the
+        // 620R || 50uF cathode, plus a 100k mixing resistor into the Volume top.
+        // Channel 2 is removed here; what it did to channel 1 is kept as fixed
+        // equivalents so channel 1 sounds exactly as it does with Ch2 Volume at 0:
+        //  - cathode: V1B's idle current also flowed in the 620R. 1306R carries the
+        //    same cathode voltage (1.29 V) with V1A's current alone (bypassed by 50uF).
+        //  - rail H: V1B drew ~1.09 mA from it -> 291k to ground keeps the same drop.
+        //  - Volume top: 100k mixer + 1M ch2 pot (wiper at ground) = 1.1M to ground.
+        c.R (k1, 0, 1306.0); c.C (k1, 0, 50e-6);
+        c.R (H, 0, 291e3);
+        // plate load
+        c.R (H, p1a, 100e3);
         c.add (make_unique<Triode> (scaled (k12AX7, cal.s[0])), { { g1a, k1 }, { p1a, k1 } }, { { p1a, k1 }, { g1a, k1 } });
-        c.add (make_unique<Triode> (scaled (k12AX7, cal.s[1])), { { g1b, k1 }, { p1b, k1 } }, { { p1b, k1 }, { g1b, k1 } });
         // channel 1 network
         c.C (p1a, X, 0.02e-6);
         c.R (X, M, 220e3); c.R (M, Y, 220e3); c.C (X, Y, 0.001e-6);
@@ -130,17 +135,15 @@ void StandelAmp::build()
         hShunt = c.Rvar (M, Msh, 125e3); c.C (Msh, 0, 0.0047e-6);
         // Hi Cut: 1M rheostat + .001 from the Volume top to ground
         hHiCut = c.Rvar (Y, Hc, 1e6); c.C (Hc, 0, 0.001e-6);
+        // fixed load the (removed) channel-2 mixer put on the Volume top
+        c.R (Y, 0, 1.1e6);
         // Volume (1M) -> V2a grid
         hVol1Top = c.Rvar (Y, W1, 500e3); hVol1Bot = c.Rvar (W1, 0, 500e3);
-        // channel 2: .02 into the wiper of a 1M pot, 100k to the mixer node
-        c.C (p1b, W2, 0.02e-6);
-        hVol2Top = c.Rvar (Z, W2, 500e3); hVol2Bot = c.Rvar (W2, 0, 500e3);
-        c.R (Y, Z, 100e3);
         // V2a input capacitance (Cgk + Miller Cgp; V2a grid-to-plate gain is low inside the tone loop) and grid current into V2a cathode
         c.add (make_unique<ChildDiode> (k12AT7.gridK, 0.0, 0.08), { { W1, K2 } }, { { W1, K2 } });
 
         c.outV (W1); c.outI (io::preH);
-        c.outV (p1a); c.outV (p1b); c.outV (M); c.outV (Y); c.outV (Z);
+        c.outV (p1a); c.outV (M); c.outV (Y);
     }
 
     // ============================================================ Block 2: V2a/V2b feedback tone loop + V3a
@@ -278,11 +281,9 @@ void StandelAmp::build()
 
 void StandelAmp::applyPots (const AmpParams& p)
 {
-    const double v1 = audioTaper (p.volume1), v2 = audioTaper (p.volume2);
+    const double v1 = audioTaper (p.volume1);
     pre->setR (hVol1Top, std::max (1e6 * (1.0 - v1), 50.0));
     pre->setR (hVol1Bot, std::max (1e6 * v1, 50.0));
-    pre->setR (hVol2Top, std::max (1e6 * (1.0 - v2), 50.0));
-    pre->setR (hVol2Bot, std::max (1e6 * v2, 50.0));
     // Contour / Hi Cut: rheostats whose resistance falls as the knob goes up
     // (Contour ~7 = 22k, i.e. the fixed network of the Bob Crooks v.08).
     const double ct = 1.0 - std::clamp (p.contour, 0.0, 1.0);
@@ -391,21 +392,19 @@ double StandelAmp::process (double x)
         };
         bool changed = false;
         changed |= approach (cur.volume1, target.volume1);
-        changed |= approach (cur.volume2, target.volume2);
         changed |= approach (cur.bass, target.bass);
         changed |= approach (cur.treble, target.treble);
         changed |= approach (cur.contour, target.contour);
         changed |= approach (cur.hiCut, target.hiCut);
         if (cur.d130Load != target.d130Load) { cur.d130Load = target.d130Load; changed = true; }
-        cur.input = target.input; cur.cabinet = target.cabinet;
+        cur.cabinet = target.cabinet;
         cur.inputVoltsFS = target.inputVoltsFS; cur.outputGain = target.outputGain;
         if (changed) applyPots (cur);
     }
 
     const double vin = x * cur.inputVoltsFS;
     // 1: input stage
-    u1[io::preIn1] = (cur.input == 0 || cur.input == 2) ? vin : 0.0;
-    u1[io::preIn2] = (cur.input == 1 || cur.input == 2) ? vin : 0.0;
+    u1[io::preIn1] = vin;
     u1[io::preH] = y5[io::psuH];
     u1[io::preK2] = y2[io::toneK2];
     pre->step (u1.data(), y1.data());
@@ -461,8 +460,8 @@ double StandelAmp::process (double x)
 void StandelAmp::updateProbes()
 {
     auto& P = probes;
-    P[pV2aGrid] = y1[io::preW1]; P[pV1aPlate] = y1[io::preP1a]; P[pV1bPlate] = y1[io::preP1b];
-    P[pCh1Mid] = y1[io::preM]; P[pMixNode] = y1[io::preY]; P[pCh2Top] = y1[io::preZ];
+    P[pV2aGrid] = y1[io::preW1]; P[pV1aPlate] = y1[io::preP1a];
+    P[pCh1Mid] = y1[io::preM]; P[pVolTop] = y1[io::preY];
     P[pV2Cathode] = y2[io::toneK2]; P[pV2aPlate] = y2[io::toneP2a]; P[pV3aGrid] = y2[io::toneG3a];
     P[pV3aPlate] = y2[io::toneP3a]; P[pV2bGrid] = y2[io::toneG2b];
     P[pV807GridA] = y3[io::piGA]; P[pV807GridB] = y3[io::piGB];
@@ -477,7 +476,7 @@ void StandelAmp::updateProbes()
 const char* StandelAmp::probeName (Probe p)
 {
     static const char* names[] = {
-        "V2a grid", "V1A plate", "V1B plate", "Ch1 220k/220k mid", "Mixer node (Vol top)", "Ch2 pot top",
+        "V2a grid", "V1A plate", "Ch1 220k/220k mid", "Volume top",
         "807 grid A", "807 grid B", "V2 shared cathode", "V2a plate", "V3a grid", "V3a plate", "V2b grid",
         "V3b plate", "V3b cathode out (2.2k/20k)",
         "Speaker terminal", "Motional EMF", "807 cathodes", "807 plate A", "807 plate B",

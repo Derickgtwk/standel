@@ -50,10 +50,8 @@ private:
     juce::AudioBuffer<float> mono;
     int activeQuality = -1;
 
-    std::atomic<float>* pInput = nullptr;
     std::atomic<float>* pInGain = nullptr;
     std::atomic<float>* pVol1 = nullptr;
-    std::atomic<float>* pVol2 = nullptr;
     std::atomic<float>* pBass = nullptr;
     std::atomic<float>* pTreble = nullptr;
     std::atomic<float>* pContour = nullptr;

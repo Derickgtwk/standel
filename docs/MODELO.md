@@ -53,8 +53,8 @@ mexido, as matrizes são recalculadas (com suavização).
 
 O amp é dividido em 5 blocos que trocam tensões a cada amostra:
 
-1. **Entrada** — V1A/V1B 12AX7 com catodo comum (620 Ω ‖ 50 µF), redes dos
-   dois canais, pots de Volume e Volume Ch 2, corrente de grade de V2a.
+1. **Entrada** — V1A 12AX7, rede do canal 1 (com Contour e Hi Cut), pot de
+   Volume, corrente de grade de V2a. O canal 2 foi removido (ver abaixo).
 2. **Tonalidade** — V2a (ganho) e V2b (seguidor catódico) 12AT7 compartilhando
    390 Ω sem bypass; V3a 12AU7. A rede Bass/Treble (.05 → 270k → Bass 1M ‖ .001
    → grade de V2b → 4,7k → Treble 50k com .01 no cursor) é um **laço de
@@ -117,7 +117,6 @@ ajustes (em `TubeCal::calibrated()`):
 | Nó | Modelo | Esquemático |
 |---|---:|---:|
 | Placa V1A | 219 V | 210 V |
-| Placa V1B | 209 V | 150 V ¹ |
 | Placa V2a | 230 V | 205 V |
 | Placa V3a | 171 V | 157 V |
 | Placa V3b | 302 V | 283 V |
@@ -130,9 +129,8 @@ ajustes (em `TubeCal::calibrated()`):
 | Trilho H | 318 V | 295 V |
 | Catodo das 807 | 43,5 V (≈ 62 mA por válvula) | — ² |
 
-¹ Com as duas triodes de V1 dividindo o mesmo catodo e o mesmo resistor de
-placa, 150 V em V1B exigiria uma triode quase 3× mais "quente" que a outra;
-provavelmente a medição foi feita em outra condição.
+(V1B, do canal 2 removido: o esquemático marca 150 V, o que exigiria uma
+triode quase 3× mais "quente" que V1A; provavelmente medido em outra condição.)
 ² A nota "Plate to Cathode should be ~350 vdc" implicaria ~100 V no catodo e
 >300 mA nas 807, o que não é fisicamente compatível com a rede de 325 Ω; o
 modelo dá ~412 V placa-catodo e ~26 W de dissipação por 807.
@@ -145,9 +143,10 @@ modelo dá ~412 V placa-catodo e ~26 W de dissipação por 807.
 | Meio do 220k/220k | 16,2 V | 18 V |
 | Grades das 807 / saídas do inversor | 26,1 V | 28 V |
 
-Com o Volume Ch 2 no máximo (carregando o Ch 1), o modelo dá 1,59 V na grade
-de V3a e 1,45 V na grade de V2b, contra 1,6 V e 1,5 V medidos — o que confirma
-a topologia do laço de tonalidade. Algumas medições do esquemático não são
+Com o Volume Ch 2 no máximo (carregando o Ch 1, versão anterior do modelo com
+os dois canais), o modelo dava 1,59 V na grade de V3a e 1,45 V na grade de V2b,
+contra 1,6 V e 1,5 V medidos — o que confirma a topologia do laço de
+tonalidade. Algumas medições do esquemático não são
 compatíveis entre si (ex.: 75 Vac na placa de V2a, que é ligada diretamente à
 grade de V3a medida com 1,6 Vac), então elas foram tiradas com ajustes
 diferentes; o modelo não foi forçado a bater com essas.
@@ -158,7 +157,7 @@ Limpo e dominado por 2ª harmônica em baixo nível; a 3ª cresce quando o
 push-pull e a fonte começam a comprimir. ≈ 8 W com 1,6 % THD, ≈ 19 W com 3,5 %,
 satura em ~35–40 W de pico nos terminais com o B+ cedendo (480 → 468 V).
 
-### Headroom por posição do Volume (Ch 1, Volume Ch 2 em 0, 220 Hz, carga 8 Ω)
+### Headroom por posição do Volume (220 Hz, carga 8 Ω)
 
 | Volume | 0,3 V pico (captador vintage) | 0,5 V pico (captador forte) |
 |---|---|---|
@@ -180,17 +179,33 @@ Volume 10 já leva as 807 ao limite.
 À esquerda, a família de curvas Bass/Treble (medida com a carga do D130;
 com a carga resistiva padrão o pico grave em ~85 Hz e a subida acima de 2 kHz
 devidos ao falante não aparecem); à direita, a saída acústica por canal
-(modelo acústico, não usado pelo plugin). O Ch 1 é brilhante (capacitor .001 e o shunt 22k/.005 escavam os
-médios); o Ch 2 é escuro porque passa por alta impedância e é carregado pela
-rede do Ch 1 — é assim que o circuito é desenhado.
+(modelo acústico, não usado pelo plugin; a curva do Ch 2 é da versão anterior
+com os dois canais). O Ch 1 é brilhante (capacitor .001 e o shunt 22k/.005
+escavam os médios).
+
+### Só o canal 1
+
+O plugin tem só o canal 1. O amp real tem um segundo canal na outra metade
+de V1, que divide o catodo (620 Ω ‖ 50 µF) e o trilho H com V1A e entra no
+topo do Volume por um resistor de mistura de 100k. Remover tudo isso sem
+compensar mudaria o Ch 1: sem a carga do mixer ele ganha de +0,3 dB nos
+agudos a +2 dB nos graves. Por isso o modelo mantém os equivalentes fixos do
+Ch 2 com o volume em 0:
+
+- 1,1 MΩ do topo do Volume ao terra (100k do mixer + pot do Ch 2 com cursor no terra);
+- 1306 Ω no catodo de V1A, que dá os mesmos 1,29 V que o 620 Ω com as duas
+  triodes conduzindo;
+- 291 kΩ do trilho H ao terra, a mesma corrente (≈1,1 mA) que V1B puxava.
+
+Comparado com a versão de dois canais (Ch 2 em 0), a resposta de frequência
+difere no máximo 0,07 dB, as tensões DC 0,1 V e a THD nada mensurável. O
+Newton também ficou mais leve (uma triode a menos).
 
 ## 4. Pontos incertos (para revisar com o amp real)
 
 - **Contour / Hi Cut**: vêm do esquemático redesenhado; a curva dos
   potenciômetros (taper) não está indicada, então foi escolhida para espalhar
   o efeito ao longo do knob.
-- **Nomes dos volumes**: o pot de 1M na grade de V2a atua como volume do Ch 1 e
-  geral; o pot alimentado pelo cursor é o volume do Ch 2.
 - **Carga D130 (opcional)**: parâmetros típicos de catálogo (fs ≈ 40 Hz,
   Qms 4, Qes 0,14, versão 8 Ω como no esquemático).
 - **Transformador de saída**: "possivelmente 6,6 kΩ" no esquemático;

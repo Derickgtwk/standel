@@ -182,9 +182,30 @@ rede do Ch 1 — é assim que o circuito é desenhado.
 
 ## 5. Desempenho
 
-Medido num vCPU de nuvem (as CPUs de desktop costumam ser mais rápidas):
-≈ 15 % de um núcleo a 48 kHz com oversampling 1x, ≈ 30 % com 2x (padrão),
-≈ 57 % com 4x. O Newton converge em ~2–3 iterações por bloco por amostra.
+Por amostra, cada bloco resolve um Newton pequeno (4–6 incógnitas). O que
+mantém o custo baixo e estável:
+
+- **Preditor pelo Jacobiano**: o chute inicial de cada amostra é um passo de
+  Newton a partir da solução anterior, usando a fatoração LU guardada da
+  amostra anterior. A maioria das amostras converge em 1–2 avaliações.
+- **Teto fixo de iterações** (16) sem reinícios: o custo de pior caso é
+  limitado, então transientes fortes não geram picos.
+- Capacitâncias intereletródicas, indutância de dispersão e capacitância
+  entre enrolamentos do trafo foram retiradas: agem só bem acima de 20 kHz e
+  deixavam o sistema "rígido" na taxa de amostragem (a diferença no espectro é
+  0,00 dB em todas as bandas de áudio).
+- Matriz única para saídas e estados, e recálculo de matrizes (ao mexer em
+  knobs) sem alocação de memória no thread de áudio.
+
+Medido num vCPU de nuvem, 48 kHz, oversampling 1x, blocos de 256 amostras,
+DI de guitarra com Volume 7 (melhor de 5 execuções):
+
+| Sinal | Antes: média / p99 / máx | Depois: média / p99 / máx |
+|---|---|---|
+| Nível normal | 24 % / 46 % / 64 % | 15 % / 23 % / 27 % |
+| DI muito quente (+6 dB) | 27 % / 75 % / 110 % | 20 % / 42 % / 54 % |
+
+Com 2x de oversampling o custo praticamente dobra; 4x, quadruplica.
 
 ## 6. Próximos passos sugeridos
 

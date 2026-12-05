@@ -20,6 +20,9 @@
 #include <fstream>
 #include <string>
 #include <vector>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
 
 using namespace standel;
 static constexpr double kPi = 3.14159265358979323846;
@@ -270,6 +273,46 @@ static void cmdBench (Opts& o)
     std::printf ("Newton iterations/sample: %.2f, failures: %lld\n", (double) amp.newtonIterations() / N, amp.newtonFailures());
 }
 
+static bool readWav (const std::string& path, std::vector<double>& x, double& fs);
+static bool readWavDecl (const std::string& p, std::vector<double>& x, double& fs) { return readWav (p, x, fs); }
+
+// Per-block timing (like a host): 256-sample blocks, plucked/hot signal, knob automation.
+static void cmdSpikes (Opts& o)
+{
+    std::vector<double> x; double fsIn = 48000;
+    if (o.pos.empty() || ! readWavDecl (o.pos[0], x, fsIn))
+    { std::fprintf (stderr, "spikes di.wav [--fs rate]\n"); return; }
+    StandelAmp amp (o.cal); amp.setParams (o.p); amp.prepare (o.fs);
+    const int bs = 256;
+    const double g = std::pow (10.0, o.levelDb / 20.0);
+    std::vector<double> t;
+    const double budget = bs / o.fs;
+    for (size_t b = 0; b + bs <= x.size(); b += bs)
+    {
+        // automate a knob in the middle third
+        if (! std::getenv ("NOAUTO") && b > x.size() / 3 && b < 2 * x.size() / 3)
+        {
+            AmpParams p = o.p; p.treble = 0.5 + 0.5 * std::sin ((double) b * 1e-4); p.volume1 = 0.5 + 0.3 * std::sin ((double) b * 7e-5);
+            amp.setParams (p);
+        }
+        timespec a, c;
+        clock_gettime (CLOCK_THREAD_CPUTIME_ID, &a);
+        for (int i = 0; i < bs; ++i) amp.process (x[b + (size_t) i] * g);
+        clock_gettime (CLOCK_THREAD_CPUTIME_ID, &c);
+        t.push_back (((double) (c.tv_sec - a.tv_sec) + 1e-9 * (double) (c.tv_nsec - a.tv_nsec)) / budget * 100.0);
+    }
+    std::vector<double> s = t; std::sort (s.begin(), s.end());
+    double mean = 0; for (double v : t) mean += v; mean /= (double) t.size();
+    std::printf ("fs=%.0f blocks=%zu  mean %.1f%%  p99 %.1f%%  max %.1f%%  (newton failures %lld)\n", o.fs, t.size(), mean,
+                 s[(size_t) (0.99 * (double) s.size())], s.back(), amp.newtonFailures());
+    for (int k = 0; k < StandelAmp::numBlocks; ++k)
+    {
+        std::printf ("  %-7s", amp.block (k)->getName().c_str());
+        for (int q = 0; q < 16; ++q) std::printf (" %lld", amp.block (k)->hist[q]);
+        std::printf ("\n");
+    }
+}
+
 // ---- minimal WAV I/O (PCM16/24/32, float32), mono mixdown -------------------
 static bool readWav (const std::string& path, std::vector<double>& x, double& fs)
 {
@@ -392,6 +435,7 @@ int main (int argc, char** argv)
     else if (cmd == "thd") cmdTHD (o);
     else if (cmd == "bench") cmdBench (o);
     else if (cmd == "render") return cmdRender (o);
+    else if (cmd == "spikes") cmdSpikes (o);
     else { std::fprintf (stderr, "unknown command\n"); return 1; }
     return 0;
 }

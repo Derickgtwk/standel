@@ -56,60 +56,62 @@ void luSolve (const std::vector<double>& LU, const std::vector<int>& piv, int n,
     }
 }
 
-// Fixed-size Gaussian elimination with partial pivoting (solves A x = b in place,
-// b -> x). Fully unrollable by the compiler for the small Newton systems.
+// Fixed-size LU factorisation (in place, partial pivoting) and solve.
 template <int N>
-static bool gaussSolve (double* A, double* b)
+static bool luFactorN (double* A, int* piv)
 {
     for (int k = 0; k < N; ++k)
     {
         int p = k;
         double best = std::abs (A[k * N + k]);
-        for (int r = k + 1; r < N; ++r)
-        {
-            const double v = std::abs (A[r * N + k]);
-            if (v > best) { best = v; p = r; }
-        }
+        for (int r = k + 1; r < N; ++r) { const double v = std::abs (A[r * N + k]); if (v > best) { best = v; p = r; } }
+        piv[k] = p;
         if (best == 0.0) return false;
-        if (p != k)
-        {
-            for (int c = k; c < N; ++c) std::swap (A[k * N + c], A[p * N + c]);
-            std::swap (b[k], b[p]);
-        }
+        if (p != k) for (int c = 0; c < N; ++c) std::swap (A[k * N + c], A[p * N + c]);
         const double inv = 1.0 / A[k * N + k];
         for (int r = k + 1; r < N; ++r)
         {
-            const double f = A[r * N + k] * inv;
-            if (f == 0.0) continue;
+            const double f = (A[r * N + k] *= inv);
             for (int c = k + 1; c < N; ++c) A[r * N + c] -= f * A[k * N + c];
-            b[r] -= f * b[k];
         }
-    }
-    for (int r = N - 1; r >= 0; --r)
-    {
-        double acc = b[r];
-        for (int c = r + 1; c < N; ++c) acc -= A[r * N + c] * b[c];
-        b[r] = acc / A[r * N + r];
     }
     return true;
 }
-
-static bool smallSolve (int n, std::vector<double>& A, std::vector<int>& piv, double* b)
+template <int N>
+static void luSolveN (const double* A, const int* piv, double* b)
+{
+    for (int k = 0; k < N; ++k) if (piv[k] != k) std::swap (b[k], b[piv[k]]);
+    for (int r = 1; r < N; ++r) { double acc = b[r]; for (int c = 0; c < r; ++c) acc -= A[r * N + c] * b[c]; b[r] = acc; }
+    for (int r = N - 1; r >= 0; --r) { double acc = b[r]; for (int c = r + 1; c < N; ++c) acc -= A[r * N + c] * b[c]; b[r] = acc / A[r * N + r]; }
+}
+static bool smallFactor (int n, std::vector<double>& A, std::vector<int>& piv)
 {
     switch (n)
     {
-        case 1: return gaussSolve<1> (A.data(), b);
-        case 2: return gaussSolve<2> (A.data(), b);
-        case 3: return gaussSolve<3> (A.data(), b);
-        case 4: return gaussSolve<4> (A.data(), b);
-        case 5: return gaussSolve<5> (A.data(), b);
-        case 6: return gaussSolve<6> (A.data(), b);
-        case 7: return gaussSolve<7> (A.data(), b);
-        case 8: return gaussSolve<8> (A.data(), b);
-        default:
-            if (! luDecompose (A, piv, n)) return false;
-            luSolve (A, piv, n, b);
-            return true;
+        case 1: return luFactorN<1> (A.data(), piv.data());
+        case 2: return luFactorN<2> (A.data(), piv.data());
+        case 3: return luFactorN<3> (A.data(), piv.data());
+        case 4: return luFactorN<4> (A.data(), piv.data());
+        case 5: return luFactorN<5> (A.data(), piv.data());
+        case 6: return luFactorN<6> (A.data(), piv.data());
+        case 7: return luFactorN<7> (A.data(), piv.data());
+        case 8: return luFactorN<8> (A.data(), piv.data());
+        default: return luDecompose (A, piv, n);
+    }
+}
+static void smallLUSolve (int n, const std::vector<double>& A, const std::vector<int>& piv, double* b)
+{
+    switch (n)
+    {
+        case 1: luSolveN<1> (A.data(), piv.data(), b); return;
+        case 2: luSolveN<2> (A.data(), piv.data(), b); return;
+        case 3: luSolveN<3> (A.data(), piv.data(), b); return;
+        case 4: luSolveN<4> (A.data(), piv.data(), b); return;
+        case 5: luSolveN<5> (A.data(), piv.data(), b); return;
+        case 6: luSolveN<6> (A.data(), piv.data(), b); return;
+        case 7: luSolveN<7> (A.data(), piv.data(), b); return;
+        case 8: luSolveN<8> (A.data(), piv.data(), b); return;
+        default: luSolve (A, piv, n, b); return;
     }
 }
 
@@ -279,6 +281,10 @@ void Circuit::prepare (double sampleRate)
     p.assign ((size_t) nPorts, 0.0);
     pivN.assign ((size_t) nPorts, 0);
     vPrev.assign ((size_t) nPorts, 0.0);
+    pPrev.assign ((size_t) nPorts, 0.0);
+    dvPred.assign ((size_t) nPorts, 0.0);
+    JnPrev.assign ((size_t) (nPorts * nPorts), 0.0);
+    pivPrev.assign ((size_t) nPorts, 0);
     dirty = true;
     rebuild();
 }
@@ -287,17 +293,19 @@ void Circuit::prepare (double sampleRate)
 void Circuit::rebuild()
 {
     const int n = nUnk;
-    std::vector<double> G, Rs, Ru, Nm;
-    std::vector<int> piv;
+    // work buffers are members so that a knob move does not allocate on the audio thread
+    std::vector<double>& G = wG; std::vector<double>& Rs = wRs; std::vector<double>& Ru = wRu; std::vector<double>& Nm = wNm;
+    std::vector<int>& piv = wPiv;
 
-    auto reduce = [&] (bool dc)
+    auto reduce = [&] (bool dc) -> std::vector<double>&
     {
         assemble (dc, G, Rs, Ru, Nm);
         if (! luDecompose (G, piv, n))
             throw std::runtime_error ("singular MNA matrix in " + name);
         const int nCols = nStates + nInputs + nCurr;
         // T = G^-1 [Rs Ru Nm], stored column-major: T[c*n + r]
-        std::vector<double> T ((size_t) (n * nCols), 0.0);
+        std::vector<double>& T = wT;
+        T.assign ((size_t) (n * nCols), 0.0);
         for (int c = 0; c < nCols; ++c)
         {
             double* col = &T[(size_t) (c * n)];
@@ -316,7 +324,7 @@ void Circuit::rebuild()
 
     // ---------------- transient
     {
-        std::vector<double> T = reduce (false);
+        std::vector<double>& T = reduce (false);
         auto colPtr = [&] (int c) { return &T[(size_t) (c * n)]; };
 
         auto proj = [&] (std::vector<double>& out, int rows, int c0, int nc, auto rowFn)
@@ -363,8 +371,22 @@ void Circuit::rebuild()
         proj (Ys, nOut, 0, nStates, outRow);
         proj (Yu, nOut, nStates, nInputs, outRow);
         proj (Yi, nOut, nStates + nInputs, nCurr, outRow);
+
+        const int Z = nStates + nInputs + nCurr;
+        W.assign ((size_t) ((nOut + nStates) * Z), 0.0);
+        for (int r = 0; r < nOut + nStates; ++r)
+        {
+            double* row = &W[(size_t) (r * Z)];
+            const bool isOut = r < nOut;
+            const int rr = isOut ? r : r - nOut;
+            for (int c = 0; c < nStates; ++c) row[c] = isOut ? Ys[(size_t) (rr * nStates + c)] : A[(size_t) (rr * nStates + c)];
+            for (int c = 0; c < nInputs; ++c) row[nStates + c] = isOut ? Yu[(size_t) (rr * nInputs + c)] : B[(size_t) (rr * nInputs + c)];
+            for (int c = 0; c < nCurr; ++c) row[nStates + nInputs + c] = isOut ? Yi[(size_t) (rr * nCurr + c)] : Cm[(size_t) (rr * nCurr + c)];
+        }
+        zBuf.assign ((size_t) Z, 0.0);
     }
     dirty = false;
+    haveJ = false;   // matrices changed: the stored Jacobian is stale
 }
 
 void Circuit::evalDevices (const double* v, double* i, double* J) const
@@ -403,13 +425,14 @@ bool Circuit::newton (const double* pIn, const double* Kmat, double* v, double* 
         lastIters = it;
         if (err < tol) return true;
         // backtracking: if the residual grew, retreat halfway along the last step
-        if (err > errPrev && backtracks < 20)
+        if (err > errPrev && backtracks < 4)
         {
             ++backtracks;
             for (int r = 0; r < P; ++r) { dv[(size_t) r] *= 0.5; v[r] -= dv[(size_t) r]; }
             continue;
         }
         errPrev = err;
+        backtracks = 0;
         // Jn = K*Jf - I, using the block sparsity of Jf (each current only
         // depends on its own device's ports)
         std::fill (Jn.begin(), Jn.end(), 0.0);
@@ -429,7 +452,9 @@ bool Circuit::newton (const double* pIn, const double* Kmat, double* v, double* 
                 }
             }
         }
-        if (! smallSolve (P, Jn, piv, dv.data())) return false;
+        if (! smallFactor (P, Jn, piv)) return false;
+        smallLUSolve (P, Jn, piv, dv.data());
+        JnPrev = Jn; pivPrev = piv; haveJ = true;   // keep the factorisation for the next sample's predictor
         double mx = 0.0;
         for (int r = 0; r < P; ++r) mx = std::max (mx, std::abs (dv[(size_t) r]));
         const double sc = mx > stepLimit ? stepLimit / mx : 1.0;
@@ -498,6 +523,7 @@ bool Circuit::solveDC (const double* u, double* yOut)
     }
 
     vPrev = vPort;
+    haveJ = false;   // the DC Jacobian does not apply to the transient system
     // full DC solution -> initial states
     std::vector<double> x = xu;
     for (int c = 0; c < nCurr; ++c)
@@ -541,47 +567,49 @@ void Circuit::step (const double* u, double* y)
     }
     if (P > 0)
     {
-        // warm start: linear extrapolation of the port voltages
-        for (int r = 0; r < P; ++r)
+        // Predictor: one Newton step from the previous solution using the
+        // previous sample's factorised Jacobian (no device evaluation needed).
+        // Without it (first sample) start from the previous solution.
+        for (int r = 0; r < P; ++r) vPrev[(size_t) r] = vPort[(size_t) r];
+        if (haveJ && lastConverged)
         {
-            const double cur = vPort[(size_t) r];
-            vPort[(size_t) r] = 2.0 * cur - vPrev[(size_t) r];
-            vPrev[(size_t) r] = cur;
+            for (int r = 0; r < P; ++r) dvPred[(size_t) r] = -(p[(size_t) r] - pPrev[(size_t) r]);
+            smallLUSolve (P, JnPrev, pivPrev, dvPred.data());
+            for (int r = 0; r < P; ++r) vPort[(size_t) r] += std::clamp (dvPred[(size_t) r], -maxStep, maxStep);
         }
-        if (! newton (p.data(), K.data(), vPort.data(), iCurr.data(), maxIter, maxStep))
-        {
-            // fallback: restart from the previous sample's solution with a
-            // tighter step limit (robust through hard transients)
-            for (int r = 0; r < P; ++r) vPort[(size_t) r] = vPrev[(size_t) r];
-            if (! newton (p.data(), K.data(), vPort.data(), iCurr.data(), 4 * maxIter, 5.0)) ++nonConverged;
-        }
+        for (int r = 0; r < P; ++r) pPrev[(size_t) r] = p[(size_t) r];
+        // Bounded work per sample (real-time safe): the solver never lets the
+        // residual grow, so an unconverged sample is still the best iterate and
+        // the next sample continues from it.
+        lastConverged = newton (p.data(), K.data(), vPort.data(), iCurr.data(), maxIter, maxStep);
+        if (! lastConverged) ++nonConverged;
         totalIterations += lastIters + 1;
+        hist[std::min (lastIters + 1, 15)]++;
     }
 
-    const int O = activeOutputs < 0 ? (int) outputs.size() : std::min (activeOutputs, (int) outputs.size());
+    // z = [s u i];  [y; s'] = W z  (one contiguous matrix)
+    const int Z = S + U + M;
+    double* z = zBuf.data();
+    for (int c = 0; c < S; ++c) z[c] = s[(size_t) c];
+    for (int c = 0; c < U; ++c) z[S + c] = u[c];
+    for (int c = 0; c < M; ++c) z[S + U + c] = iCurr[(size_t) c];
+    const int Ot = (int) outputs.size();
+    const int O = activeOutputs < 0 ? Ot : std::min (activeOutputs, Ot);
+    const double* w = W.data();
     for (int r = 0; r < O; ++r)
     {
+        const double* a = w + r * Z;
         double acc = 0.0;
-        const double* a = &Ys[(size_t) (r * S)];
-        for (int c = 0; c < S; ++c) acc += a[c] * s[(size_t) c];
-        const double* b = &Yu[(size_t) (r * U)];
-        for (int c = 0; c < U; ++c) acc += b[c] * u[c];
-        const double* ci = &Yi[(size_t) (r * M)];
-        for (int c = 0; c < M; ++c) acc += ci[c] * iCurr[(size_t) c];
+        for (int c = 0; c < Z; ++c) acc += a[c] * z[c];
         y[r] = acc;
     }
     for (int r = 0; r < S; ++r)
     {
+        const double* a = w + (Ot + r) * Z;
         double acc = 0.0;
-        const double* a = &A[(size_t) (r * S)];
-        for (int c = 0; c < S; ++c) acc += a[c] * s[(size_t) c];
-        const double* b = &B[(size_t) (r * U)];
-        for (int c = 0; c < U; ++c) acc += b[c] * u[c];
-        const double* ci = &Cm[(size_t) (r * M)];
-        for (int c = 0; c < M; ++c) acc += ci[c] * iCurr[(size_t) c];
-        sNew[(size_t) r] = acc;
+        for (int c = 0; c < Z; ++c) acc += a[c] * z[c];
+        s[(size_t) r] = acc;
     }
-    s.swap (sNew);
 }
 
 } // namespace standel

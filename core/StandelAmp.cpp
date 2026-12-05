@@ -131,7 +131,6 @@ void StandelAmp::build()
         hVol2Top = c.Rvar (Z, W2, 500e3); hVol2Bot = c.Rvar (W2, 0, 500e3);
         c.R (Y, Z, 100e3);
         // V2a input capacitance (Cgk + Miller Cgp; V2a grid-to-plate gain is low inside the tone loop) and grid current into V2a cathode
-        c.C (W1, 0, 8e-12);
         c.add (make_unique<ChildDiode> (k12AT7.gridK, 0.0, 0.08), { { W1, K2 } }, { { W1, K2 } });
 
         c.outV (W1); c.outI (io::preH);
@@ -154,13 +153,11 @@ void StandelAmp::build()
         c.R (F, P2a, 47e3);
         c.add (make_unique<Triode> (scaled (k12AT7, cal.s[2]), false), { { G2a, K2 }, { P2a, K2 } }, { { P2a, K2 } });
         c.add (make_unique<Triode> (scaled (k12AT7, cal.s[3])), { { G2b, K2 }, { R288, K2 } }, { { R288, K2 }, { G2b, K2 } });
-        c.C (G2a, P2a, k12AT7.cgp);
         // V2a -> .022 -> V3a grid (470k)
         c.C (P2a, G3a, 0.022e-6); c.R (G3a, 0, 470e3);
         // 12AU7 V3a: 47k from +288, 2.7k unbypassed cathode
         c.R (R288, P3a, 47e3); c.R (K3a, 0, 2.7e3);
         c.add (make_unique<Triode> (scaled (k12AU7, cal.s[4])), { { G3a, K3a }, { P3a, K3a } }, { { P3a, K3a }, { G3a, K3a } });
-        c.C (G3a, P3a, k12AU7.cgp); c.C (G3a, K3a, k12AU7.cgk);
         // Tone feedback network: .05 -> 270k -> (Bass 1M || .001) -> V2b grid;
         // V2b grid -> 4.7k -> Treble 50k (wiper .01 to ground) -> ground
         c.C (P3a, T1, 0.05e-6); c.R (T1, T2, 270e3);
@@ -169,7 +166,6 @@ void StandelAmp::build()
         hTrebTop = c.Rvar (T3, TW, 25e3); hTrebBot = c.Rvar (TW, 0, 25e3);
         c.C (TW, 0, 0.01e-6);
         // load of the phase-inverter input (.05 into a bootstrapped grid) ~ negligible
-        c.C (P3a, 0, 5e-12);
 
         c.outV (P3a); c.outV (K2); c.outI (io::toneF); c.outI (io::tone288);
         c.outV (P2a); c.outV (G3a); c.outV (G2b);
@@ -188,11 +184,9 @@ void StandelAmp::build()
         c.C (P3a, G3b, 0.05e-6); c.R (G3b, J3, 470e3);
         c.R (E, P3b, 20e3); c.R (K3b, J3, 2.2e3); c.R (J3, 0, 20e3);
         c.add (make_unique<Triode> (scaled (k12AU7, cal.s[5])), { { G3b, K3b }, { P3b, K3b } }, { { P3b, K3b }, { G3b, K3b } });
-        c.C (G3b, P3b, k12AU7.cgp); c.C (G3b, K3b, k12AU7.cgk);
         // .1uF couplings, 100k grid leaks to the bias network, 47k grid stoppers
         c.C (P3b, CA, 0.1e-6); c.R (CA, PT, 100e3); c.R (CA, GA, 47e3);
         c.C (J3, CB, 0.1e-6);  c.R (CB, PB, 100e3); c.R (CB, GB, 47e3);
-        c.C (GA, 0, 12e-12); c.C (GB, 0, 12e-12);   // 807 input capacitance
         // 807 control-grid current
         c.add (make_unique<ChildDiode> (2.5e-3, 0.0, 0.1), { { GA, K807 } }, { { GA, K807 } });
         c.add (make_unique<ChildDiode> (2.5e-3, 0.0, 0.1), { { GB, K807 } }, { { GB, K807 } });
@@ -208,7 +202,7 @@ void StandelAmp::build()
         const int GA = c.node ("GA"), GB = c.node ("GB"), B = c.node ("B"), D = c.node ("D");
         const int K = c.node ("K"), Jb = c.node ("Jb"), PT = c.node ("PT"), PB = c.node ("PB");
         const int SA = c.node ("SA"), SB = c.node ("SB"), PA = c.node ("PA"), PBp = c.node ("PBp");
-        const int WA1 = c.node ("WA1"), WA = c.node ("WA"), WB1 = c.node ("WB1"), WB = c.node ("WB");
+        const int WA = c.node ("WA"), WB = c.node ("WB");
         const int S = c.node ("S"), SP = c.node ("SP"), V1n = c.node ("V1n"), Vm = c.node ("Vm");
 
         c.V (GA, 0); c.V (GB, 0); c.V (B, 0); c.V (D, 0);
@@ -224,9 +218,8 @@ void StandelAmp::build()
         // output transformer (~6.6k plate-to-plate : 8R). Primary DCR chosen to give the
         // measured 480 -> 455 V drop.
         const double nHalf = std::sqrt (6600.0 / 8.0) / 2.0;
-        c.R (PA, WA1, 380.0); c.L (WA1, WA, 6e-3);
-        c.R (PBp, WB1, 380.0); c.L (WB1, WB, 6e-3);
-        c.C (PA, PBp, 250e-12);                       // interwinding capacitance
+        c.R (PA, WA, 380.0);
+        c.R (PBp, WB, 380.0);
         c.Xfmr ({ { WA, B, nHalf }, { B, WB, nHalf }, { S, 0, 1.0 } });
         c.L (S, 0, 40.0 / (4.0 * nHalf * nHalf));     // 40H plate-to-plate magnetising inductance
         c.R (S, SP, 0.25);

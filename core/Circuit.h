@@ -91,11 +91,12 @@ public:
     int lastIterations() const { return lastIters; }
     long long totalIterations = 0;
     long long nonConverged = 0;
+    long long hist[16] = {};
     const std::string& getName() const { return name; }
 
     // Newton settings
-    int maxIter = 60;
-    double tol = 1e-5;      // volts
+    int maxIter = 16;
+    double tol = 1e-4;      // volts
     double maxStep = 50.0;  // per-iteration port-voltage step limit (V)
 
 private:
@@ -122,13 +123,18 @@ private:
     int vsrcRow0 = 0, indRow0 = 0, xfRow0 = 0;
 
     // reduced matrices (row-major)
-    std::vector<double> A, B, Cm, Ds, Eu, K, Ys, Yu, Yi;
+    std::vector<double> A, B, Cm, Ds, Eu, K, Ys, Yu, Yi, W, zBuf;
+    std::vector<double> wG, wRs, wRu, wNm, wT;
+    std::vector<int> wPiv;
     // DC matrices
     std::vector<double> dcTu, dcTi, dcEu, dcK;
 
     std::vector<double> s, sNew, vPort, iCurr, Jf, Jn, F, dv, p;
     std::vector<int> pivN;
-    std::vector<double> vPrev;
+    std::vector<double> vPrev, pPrev, dvPred, JnPrev;
+    std::vector<int> pivPrev;
+    bool haveJ = false;
+    bool lastConverged = true;
     int lastIters = 0;
 
     void assemble (bool dc, std::vector<double>& G, std::vector<double>& Rs,

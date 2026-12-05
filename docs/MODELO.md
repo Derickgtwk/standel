@@ -1,0 +1,176 @@
+# Modelo do Standel 25L15 — referência, método e validação
+
+## 1. Qual esquemático foi usado
+
+Foram enviados três esquemáticos:
+
+| Arquivo | O que é | Uso |
+|---|---|---|
+| **1953 Bob Crooks Schematic – Standel 25L15 v.08** | O 25L15 original: 12AX7 na entrada, 12AT7 + 12AU7 no laço de tonalidade, 12AU7 inversor, 2 × 807, 5U4, JBL D130 | **Referência principal** |
+| Standel.jpeg (redesenho colorido) | Variante próxima: 6AV6 na entrada, saída 1625, controles Contour e Hi‑Cut, ajuste de bias | Conferência da topologia (o laço de tonalidade V2a/V2b/V3a, o inversor e a fonte são os mesmos) |
+| MyStandelAmp.jpg | Standel transistorizado posterior (com módulo de vibrato) | **Não é o 25L15** — não foi usado |
+
+O esquemático do Bob Crooks foi escolhido porque é o circuito original e
+porque traz **tensões DC e AC medidas** (sinal de 440 Hz a 1,8 Vac na entrada),
+o que permite calibrar e validar o modelo.
+
+## 2. Método: simulação em nível de componente
+
+Cada bloco do amplificador é descrito como um *netlist* (resistores,
+capacitores, indutores, transformador ideal, fontes e válvulas) em
+`core/StandelAmp.cpp`. O motor (`core/Circuit.*`) faz análise nodal
+modificada (MNA), discretiza capacitores e indutores pela regra trapezoidal e
+reduz tudo a um modelo de estado (método "K/DK"):
+
+```
+p = Ds·s + Eu·u          parte linear das tensões nas válvulas
+v = p + K·f(v)           resolvido por Newton-Raphson a cada amostra
+s[n+1] = A·s + B·u + C·i atualiza capacitores e indutores
+```
+
+Assim a parte linear (tone stack, acoplamentos, transformador, falante) tem
+exatamente a resposta dos componentes reais, e as não-linearidades das
+válvulas interagem com as impedâncias reais ao redor delas. Quando um pot é
+mexido, as matrizes são recalculadas (com suavização).
+
+O amp é dividido em 5 blocos que trocam tensões a cada amostra:
+
+1. **Entrada** — V1A/V1B 12AX7 com catodo comum (620 Ω ‖ 50 µF), redes dos
+   dois canais, pots de Volume e Volume Ch 2, corrente de grade de V2a.
+2. **Tonalidade** — V2a (ganho) e V2b (seguidor catódico) 12AT7 compartilhando
+   390 Ω sem bypass; V3a 12AU7. A rede Bass/Treble (.05 → 270k → Bass 1M ‖ .001
+   → grade de V2b → 4,7k → Treble 50k com .01 no cursor) é um **laço de
+   realimentação negativa** de V3a de volta ao catodo de V2a. As três válvulas
+   são resolvidas juntas.
+3. **Inversor** — V3b 12AU7 catodino (20k placa / 2,2k + 20k catodo, grade de
+   470k autopolarizada), acoplamentos de .1 µF, *grid stoppers* de 47k,
+   resistores de grade de 100k voltando à rede de polarização, e a **corrente
+   de grade das 807** (que produz o "bloqueio"/compressão em saturação).
+4. **Potência** — 2 × 807 push-pull, rede catódica 250 Ω + 2 × 100 Ω + pot de
+   balanço 100 Ω (sem capacitor de bypass, então a polarização desloca em
+   classe AB), telas a B+ por 100 Ω, transformador de saída ≈ 6,6 kΩ : 8 Ω,
+   **sem realimentação global**, carregado pelo modelo elétrico do D130.
+5. **Fonte** — 5U4 (modelo médio, queda Child-law) + 235 Ω, choque 1,5 H / 90 Ω,
+   choque 15 H / 90 Ω, filtros e desacoplamentos até cada trilho do pré.
+   As correntes de todas as válvulas passam pela fonte → *sag* real.
+
+### Modelos de válvula
+
+- Triodos 12AX7 / 12AT7 / 12AU7: modelo de Norman Koren com os parâmetros
+  publicados, mais corrente de grade (diodo 3/2 suave) e capacitâncias
+  intereletródicas onde importam.
+- 807: tetrodo de feixe = 6L6 com anodo no topo → parâmetros Koren do 6L6GC,
+  com o "joelho" suavizado e desvio de corrente para a tela quando a placa
+  desce (comportamento real que o modelo original omite).
+
+### Alto-falante e gabinete
+
+O D130 entra de duas formas:
+
+- **Eletricamente**, como carga do transformador (Re, Le com perdas, RLC
+  mocional). Como o amp é pentodo sem NFB (alta impedância de saída), a
+  impedância do falante molda a resposta: ressonância grave reforçada e
+  agudos subindo nos terminais — isso faz parte do som do 25L15.
+- **Acusticamente**, a pressão é calculada da aceleração do cone (derivada da
+  FEM mocional), com filtros para o domo de alumínio (presença ~2,6 kHz),
+  quebra do cone (~5,5 kHz) e cancelamento de gabinete aberto (~85 Hz).
+
+Com "JBL D130 cabinet" desligado a saída é a tensão nos terminais do falante,
+para usar com um IR externo.
+
+## 3. Calibração
+
+Os tubos reais variam bastante em relação aos parâmetros médios publicados.
+Para chegar perto das tensões medidas no esquemático, foram feitos dois
+ajustes (em `TubeCal::calibrated()`):
+
+- Perveância das válvulas do pré multiplicada por 1,15–1,5 (dentro da
+  variação normal de produção).
+- O resistor de desacoplamento D → E foi ajustado de 3,9k para 5,45k: com 3,9k
+  e as correntes dos tubos, o trilho E ficaria em ~409 V, mas o esquemático
+  mede 377 V. Os trilhos medidos (377 / 288 V) foram priorizados porque definem
+  o headroom do pré.
+- A resistência DC do primário do transformador (380 Ω por metade) reproduz a
+  queda medida de 480 → 455 V.
+
+### Ponto de operação DC (modelo × esquemático)
+
+| Nó | Modelo | Esquemático |
+|---|---:|---:|
+| Placa V1A | 219 V | 210 V |
+| Placa V1B | 209 V | 150 V ¹ |
+| Placa V2a | 230 V | 205 V |
+| Placa V3a | 171 V | 157 V |
+| Placa V3b | 302 V | 283 V |
+| Placas 807 | 455 V | 455 V |
+| B+ (CT do trafo) | 479 V | 480 V |
+| Telas | 477 V | 471 / 462 V |
+| Trilho E | 383 V | 377 V |
+| Trilho 288 | 294 V | 288 V |
+| Trilho F | 339 V | 319 V |
+| Trilho H | 318 V | 295 V |
+| Catodo das 807 | 43,5 V (≈ 62 mA por válvula) | — ² |
+
+¹ Com as duas triodes de V1 dividindo o mesmo catodo e o mesmo resistor de
+placa, 150 V em V1B exigiria uma triode quase 3× mais "quente" que a outra;
+provavelmente a medição foi feita em outra condição.
+² A nota "Plate to Cathode should be ~350 vdc" implicaria ~100 V no catodo e
+>300 mA nas 807, o que não é fisicamente compatível com a rede de 325 Ω; o
+modelo dá ~412 V placa-catodo e ~26 W de dissipação por 807.
+
+### Tensões AC (440 Hz, 1,8 Vrms, Ch 1, Volume 5)
+
+| Nó | Modelo | Esquemático |
+|---|---:|---:|
+| Placa V1A | 54,3 V | 55 V |
+| Meio do 220k/220k | 16,2 V | 18 V |
+| Grades das 807 / saídas do inversor | 26,1 V | 28 V |
+
+Com o Volume Ch 2 no máximo (carregando o Ch 1), o modelo dá 1,59 V na grade
+de V3a e 1,45 V na grade de V2b, contra 1,6 V e 1,5 V medidos — o que confirma
+a topologia do laço de tonalidade. Algumas medições do esquemático não são
+compatíveis entre si (ex.: 75 Vac na placa de V2a, que é ligada diretamente à
+grade de V3a medida com 1,6 Vac), então elas foram tiradas com ajustes
+diferentes; o modelo não foi forçado a bater com essas.
+
+### Distorção (Ch 1, Volume 6, 220 Hz)
+
+Limpo e dominado por 2ª harmônica em baixo nível; a 3ª cresce quando o
+push-pull e a fonte começam a comprimir. ≈ 8 W com 1,6 % THD, ≈ 19 W com 3,5 %,
+satura em ~35–40 W de pico nos terminais com o B+ cedendo (480 → 468 V).
+
+### Resposta dos controles
+
+![Resposta](img/resposta.png)
+
+À esquerda, a família de curvas Bass/Treble; à direita, a saída acústica por
+canal. O Ch 1 é brilhante (capacitor .001 e o shunt 22k/.005 escavam os
+médios); o Ch 2 é escuro porque passa por alta impedância e é carregado pela
+rede do Ch 1 — é assim que o circuito é desenhado.
+
+## 4. Pontos incertos (para revisar com o amp real)
+
+- **Chave junto ao shunt 22k/.005 do Ch 1**: o desenho mostra um contato
+  solto. Foi modelada como "liga/desliga o shunt" (padrão: ligado, como
+  desenhado).
+- **Nomes dos volumes**: o pot de 1M na grade de V2a atua como volume do Ch 1 e
+  geral; o pot alimentado pelo cursor é o volume do Ch 2.
+- **D130 e gabinete**: parâmetros típicos de catálogo (fs ≈ 40 Hz, Qms 4,
+  Qes 0,14, versão 8 Ω como no esquemático); gabinete aberto assumido.
+- **Transformador de saída**: "possivelmente 6,6 kΩ" no esquemático;
+  indutância do primário (40 H), dispersão e capacitância são estimativas
+  típicas. Saturação do núcleo ainda não é modelada.
+- **5U4**: modelo médio (sem ripple de 120 Hz — o amp sai sem zumbido).
+
+## 5. Desempenho
+
+Medido num vCPU de nuvem (as CPUs de desktop costumam ser mais rápidas):
+≈ 15 % de um núcleo a 48 kHz com oversampling 1x, ≈ 30 % com 2x (padrão),
+≈ 57 % com 4x. O Newton converge em ~2–3 iterações por bloco por amostra.
+
+## 6. Próximos passos sugeridos
+
+- GUI definitiva.
+- Carregador de IR para gabinetes/microfones reais.
+- Saturação do transformador de saída e do choque.
+- Recalibrar com medições do seu amp (tensões DC por nó), se disponível.

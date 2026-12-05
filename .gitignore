@@ -1,0 +1,6 @@
+build*/
+.vscode/
+.idea/
+*.wav
+!docs/**/*.wav
+.DS_Store

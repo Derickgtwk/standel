@@ -277,6 +277,18 @@ static void cmdBench (Opts& o)
 static bool readWav (const std::string& path, std::vector<double>& x, double& fs);
 static bool readWavDecl (const std::string& p, std::vector<double>& x, double& fs) { return readWav (p, x, fs); }
 
+// Thread CPU time where available (less noisy than wall clock), else wall clock.
+static double threadSeconds()
+{
+#if defined(CLOCK_THREAD_CPUTIME_ID)
+    timespec ts;
+    clock_gettime (CLOCK_THREAD_CPUTIME_ID, &ts);
+    return (double) ts.tv_sec + 1e-9 * (double) ts.tv_nsec;
+#else
+    return std::chrono::duration<double> (std::chrono::steady_clock::now().time_since_epoch()).count();
+#endif
+}
+
 // Per-block timing (like a host): 256-sample blocks, plucked/hot signal, knob automation.
 static void cmdSpikes (Opts& o)
 {
@@ -296,11 +308,9 @@ static void cmdSpikes (Opts& o)
             AmpParams p = o.p; p.treble = 0.5 + 0.5 * std::sin ((double) b * 1e-4); p.volume1 = 0.5 + 0.3 * std::sin ((double) b * 7e-5);
             amp.setParams (p);
         }
-        timespec a, c;
-        clock_gettime (CLOCK_THREAD_CPUTIME_ID, &a);
+        const double t0 = threadSeconds();
         for (int i = 0; i < bs; ++i) amp.process (x[b + (size_t) i] * g);
-        clock_gettime (CLOCK_THREAD_CPUTIME_ID, &c);
-        t.push_back (((double) (c.tv_sec - a.tv_sec) + 1e-9 * (double) (c.tv_nsec - a.tv_nsec)) / budget * 100.0);
+        t.push_back ((threadSeconds() - t0) / budget * 100.0);
     }
     std::vector<double> s = t; std::sort (s.begin(), s.end());
     double mean = 0; for (double v : t) mean += v; mean /= (double) t.size();

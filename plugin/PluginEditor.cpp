@@ -10,7 +10,7 @@ namespace standel_ui
 // ---------------------------------------------------------------- palette
 namespace col
 {
-    const Colour gold      { 0xfff4dc9c };   // silkscreen
+    const Colour gold      { 0xfff4cb66 };   // silkscreen
     const Colour goldDeep  { 0xffb0862f };
     const Colour goldShade { 0xff3a2a08 };
     const Colour brass     { 0xffc9a24a };
@@ -84,11 +84,11 @@ static PixelARGB tolexAt (float x, float y)
 {
     const float grain = 0.6f * vnoise (x * 0.08f, y * 0.08f, 11) + 0.4f * vnoise (x * 0.25f, y * 0.25f, 12);
     const float fleck = vnoise (x * 0.9f, y * 0.9f, 13) * 0.6f + vnoise (x * 1.9f, y * 1.9f, 14) * 0.4f;
-    float f = sstep (0.52f, 0.80f, fleck);
+    float f = sstep (0.46f, 0.78f, fleck);
     f *= 0.7f + 0.6f * grain;
     const float sparkle = rnd ((int) (x * 1.6f), (int) (y * 1.6f), 15) > 0.992f ? 60.0f : 0.0f;
-    const float base = 9.0f + 12.0f * grain;
-    const float v = base + f * 125.0f + sparkle;
+    const float base = 12.0f + 14.0f * grain;
+    const float v = base + f * 165.0f + sparkle;
     return rgb (v, v, v * 1.02f);
 }
 
@@ -231,7 +231,7 @@ static void drawChickenHead (Graphics& g, Point<float> c, float angle, float sca
     {
         Path sh = bodyAt (c.translated (2.0f * scale, 3.0f * scale));
         sh.addEllipse (c.x - R, c.y - R, 2 * R, 2 * R);
-        DropShadow (Colours::black.withAlpha (0.55f), (int) (14 * scale), { (int) (7 * scale), (int) (11 * scale) }).drawForPath (g, sh);
+        DropShadow (Colours::black.withAlpha (0.6f), (int) (14 * scale), { (int) (2 * scale), (int) (14 * scale) }).drawForPath (g, sh);
         DropShadow (Colours::black.withAlpha (0.8f), (int) (4 * scale), { (int) (1 * scale), (int) (2 * scale) }).drawForPath (g, sh);
     }
 
@@ -300,7 +300,7 @@ static void drawChickenHead (Graphics& g, Point<float> c, float angle, float sca
     const Point<float> sTop = Point<float> (0.0f, -40.0f).transformedBy (rot) * scale + top;
     const Point<float> sBot = Point<float> (0.0f, 22.0f).transformedBy (rot) * scale + top;
     ColourGradient sg (Colours::white.withAlpha (0.08f), sTop, Colours::white.withAlpha (0.02f), sBot, false);
-    sg.addColour (0.45, Colours::white.withAlpha (hover ? 0.36f : 0.26f));
+    sg.addColour (0.45, Colours::white.withAlpha (hover ? 0.46f : 0.34f));
     g.setGradientFill (sg);
     g.fillPath (streak);
 
@@ -310,11 +310,11 @@ static void drawChickenHead (Graphics& g, Point<float> c, float angle, float sca
         g.reduceClipRegion (body);
         const Point<float> lightDir (-0.6f, -0.8f);
         Path outline = body;
-        ColourGradient eg (Colours::white.withAlpha (0.75f), top + lightDir * (30.0f * scale),
+        ColourGradient eg (Colours::white.withAlpha (0.95f), top + lightDir * (30.0f * scale),
                            Colours::white.withAlpha (0.0f), top - lightDir * (10.0f * scale), false);
         g.setGradientFill (eg);
         g.strokePath (outline, PathStrokeType (1.6f * scale));
-        ColourGradient wg (Colour (0xffe8bc5e).withAlpha (0.0f), top, Colour (0xffe8bc5e).withAlpha (0.55f),
+        ColourGradient wg (Colour (0xfff0c45e).withAlpha (0.0f), top, Colour (0xfff0c45e).withAlpha (0.8f),
                            top - lightDir * (30.0f * scale), false);
         g.setGradientFill (wg);
         g.strokePath (outline, PathStrokeType (1.8f * scale));
@@ -497,7 +497,7 @@ static Image hammertone (Rectangle<float> area, float s)
     Image::BitmapData bd (img, Image::BitmapData::writeOnly);
     const float e = 0.35f;   // base units for the normal estimate
     // light from the upper left, a little in front
-    const float lx = -0.45f, ly = -0.55f, lz = 0.70f;
+    const float lx = -0.15f, ly = -0.60f, lz = 0.78f;   // overhead, slightly left: the room light
     for (int py = 0; py < H; ++py)
     {
         const float y = area.getY() + ((float) py + 0.5f) / s;
@@ -531,9 +531,14 @@ static Image hammertone (Rectangle<float> area, float s)
             // the centre falls off slightly toward the bottom
             const float edge = jmin (jmin (vx, 1.0f - vx) * 6.0f, jmin (vy * 3.5f, (1.0f - vy) * 5.0f));
             const float warm = std::exp (-edge * 2.2f) * (0.7f + 0.6f * (1.0f - vx));
-            r += 55.0f * warm; g += 45.0f * warm; b += 5.0f * warm;
-            const float shade = 1.0f - 0.18f * vy;
-            bd.setPixelColour (px, py, Colour (rgb (r * shade, g * shade, b * shade)));
+            r += 30.0f * warm; g += 26.0f * warm; b += 3.0f * warm;
+            // room light measured from the photo: the top wall shades the upper floor
+            // (dark, olive), the lower floor is brightly lit, the left wall bounces light
+            float L = 0.62f + 1.12f * std::pow (vy, 0.75f);
+            L *= 1.0f - 0.32f * sstep (0.70f, 1.0f, vx) * (1.0f - vy);
+            L *= 1.0f + 0.25f * std::exp (-vx * 9.0f) * (0.4f + vy);
+            const float kr = L * (1.30f + 0.45f * (1.0f - vy)), kb = L * (0.60f + 0.28f * vy);
+            bd.setPixelColour (px, py, Colour (rgb (r * kr, g * L, b * kb)));
         }
     }
     return img;
@@ -572,9 +577,11 @@ static void drawTray (Graphics& g, float s)
         const Point<float> o1 (I.getX(), I.getY()), o2 (I.getRight(), I.getY()), o3 (I.getRight(), I.getBottom()), o4 (I.getX(), I.getBottom());
         const Point<float> f1 (F.getX(), F.getY()), f2 (F.getRight(), F.getY()), f3 (F.getRight(), F.getBottom()), f4 (F.getX(), F.getBottom());
         // top wall: faces down, catches a bright mirror band
-        ColourGradient tg (Colour (0xff4a340c), 0, I.getY(), Colour (0xffffeaa6), 0, F.getY(), false);
-        tg.addColour (0.35, Colour (0xff9c7424));
-        tg.addColour (0.7, Colour (0xffe9c66a));
+        // top wall faces down: a mirror of the dark room, with a bright edge where it meets the floor
+        ColourGradient tg (Colour (0xff6a5020), 0, I.getY(), Colour (0xffd9b45c), 0, F.getY(), false);
+        tg.addColour (0.25, Colour (0xff2c2108));
+        tg.addColour (0.75, Colour (0xff4a3912));
+        tg.addColour (0.92, Colour (0xffb08a38));
         wall (o1, o2, f2, f1, tg);
         // bottom wall: faces up toward the light
         ColourGradient bg (Colour (0xfffff0b8), 0, F.getBottom(), Colour (0xff8f6a1e), 0, I.getBottom(), false);
@@ -588,6 +595,23 @@ static void drawTray (Graphics& g, float s)
         ColourGradient rg (Colour (0xffe6c06a), F.getRight(), 0, Colour (0xff6b4c14), I.getRight(), 0, false);
         rg.addColour (0.35, Colour (0xfffbe3a0));
         wall (f2, o2, o3, f3, rg);
+        // the room light hits the left side of the tray: walls glow there, darken to the right
+        {
+            ColourGradient lr (Colour (0xfffff3b0).withAlpha (0.45f), I.getX(), 0, Colours::black.withAlpha (0.0f), I.getX() + I.getWidth() * 0.45f, 0, false);
+            g.setGradientFill (lr);
+            g.fillRect (I);
+            ColourGradient dr (Colours::black.withAlpha (0.0f), I.getX() + I.getWidth() * 0.55f, 0, Colour (0xff1a1205).withAlpha (0.45f), I.getRight(), 0, false);
+            g.setGradientFill (dr);
+            g.fillRect (Rectangle<float> (I.getX(), I.getY(), I.getWidth(), F.getY() - I.getY()));
+            // mirror glints on the polished corners
+            for (auto gl : { Point<float> (I.getX() + 12, I.getY() + 40), Point<float> (I.getX() + 60, I.getY() + 8),
+                             Point<float> (I.getRight() - 14, I.getBottom() - 30) })
+            {
+                ColourGradient gg (Colours::white.withAlpha (0.7f), gl, Colours::white.withAlpha (0.0f), gl.translated (26, 0), true);
+                g.setGradientFill (gg);
+                g.fillEllipse (gl.x - 26, gl.y - 26, 52, 52);
+            }
+        }
         // reflection streaks along the walls
         g.setColour (Colours::white.withAlpha (0.25f));
         g.fillRect (Rectangle<float> (I.getX() + 60, I.getY() + 7, I.getWidth() - 120, 1.4f));
@@ -868,6 +892,51 @@ static void drawTrimShadows (Graphics& g)
     g.fillRect (Rectangle<float> (0, lay::trimBot - 8, (float) StandelEditor::baseW, 8));
 }
 
+
+// Room light measured from the reference photo: a warm overhead source. The
+// top wall and lip shade the upper part of the recessed tray (dark, olive),
+// the lower floor is brightly lit, the tolex catches light at the edges.
+static void applyLighting (Image& img, float s)
+{
+    Image::BitmapData bd (img, Image::BitmapData::readWrite);
+    const auto F = lay::floor, O = lay::tray;
+    for (int py = 0; py < bd.height; ++py)
+    {
+        const float y = ((float) py + 0.5f) / s;
+        for (int px = 0; px < bd.width; ++px)
+        {
+            const float x = ((float) px + 0.5f) / s;
+            float kr, kg, kb;
+            if (F.contains (x, y))
+            {
+                // ink, jack and screws on the floor: neutral, mild (the paint itself is lit in hammertone())
+                const float vy = (y - F.getY()) / F.getHeight();
+                kr = kg = kb = 0.97f + 0.08f * vy;
+            }
+            else if (O.contains (x, y))
+            {
+                kr = 1.06f; kg = 1.0f; kb = 0.82f;
+            }
+            else if (lay::plateL.contains (x, y) || lay::plateR.contains (x, y))
+            {
+                kr = 0.92f; kg = 0.86f; kb = 0.72f;   // aluminium under the warm room light
+            }
+            else if (y < lay::trimTop || y >= lay::trimBot)
+            {
+                kr = 1.14f; kg = 1.08f; kb = 0.95f;
+            }
+            else
+            {
+                const float edgeL = std::exp (-x / 45.0f), edgeR = std::exp (-((float) StandelEditor::baseW - x) / 45.0f);
+                const float L = 0.95f + 1.2f * edgeL + 0.4f * edgeR;
+                kr = L * 1.06f; kg = L * 1.01f; kb = L * 0.90f;
+            }
+            const auto c = bd.getPixelColour (px, py);
+            bd.setPixelColour (px, py, Colour (rgb (c.getRed() * kr, c.getGreen() * kg, c.getBlue() * kb)));
+        }
+    }
+}
+
 } // namespace standel_ui
 
 // ================================================================ editor
@@ -956,6 +1025,7 @@ void StandelEditor::paint (Graphics& g)
         const int W = jmax (1, (int) std::round ((float) baseW * s)), H = jmax (1, (int) std::round ((float) baseH * s));
         Image img (Image::RGB, W, H, true);
         paintTextures (img, s);
+        {
         Graphics bg (img);
         bg.addTransform (AffineTransform::scale (s));
         drawTrimShadows (bg);
@@ -966,19 +1036,8 @@ void StandelEditor::paint (Graphics& g)
         drawHandle (bg);
         drawUtilityPlate (bg, lay::plateL, true);
         drawUtilityPlate (bg, lay::plateR, false);
-        // overall lighting: a warm key light from above the panel, falling off to the corners
-        {
-            const float W = (float) baseW, H = (float) baseH;
-            ColourGradient key (Colour (0xffffe2a0).withAlpha (0.07f), W * 0.45f, H * 0.28f,
-                                Colours::transparentBlack, W * 0.45f, H * 0.95f, true);
-            bg.setGradientFill (key);
-            bg.fillRect (0.0f, 0.0f, W, H);
-            ColourGradient vig (Colours::transparentBlack, W * 0.5f, H * 0.42f,
-                                Colours::black.withAlpha (0.42f), 0.0f, H * 1.05f, true);
-            vig.addColour (0.55, Colours::transparentBlack);
-            bg.setGradientFill (vig);
-            bg.fillRect (0.0f, 0.0f, W, H);
         }
+        applyLighting (img, s);
         background = img;
         backgroundScale = s;
     }

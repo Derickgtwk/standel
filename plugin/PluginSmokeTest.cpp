@@ -3,8 +3,9 @@
 #include "PluginProcessor.h"
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 
-int main()
+int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
     std::unique_ptr<juce::AudioProcessor> proc (createPluginFilter());
@@ -47,6 +48,23 @@ int main()
     juce::MemoryBlock state;
     p.getStateInformation (state);
     p.setStateInformation (state.getData(), (int) state.getSize());
+    // GUI: build the editor and render it (optionally to a PNG: StandelPluginSmokeTest out.png [width] [scale])
+    {
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
+        const int w = argc > 2 ? std::atoi (argv[2]) : 1200;
+        ed->setSize (w, (int) std::round (w * 712.0 / 1200.0));
+        const float scale = argc > 3 ? (float) std::atof (argv[3]) : 1.0f;
+        auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, scale);
+        if (img.isNull()) { std::printf ("editor snapshot failed\n"); ++failures; }
+        if (argc > 1)
+        {
+            juce::File f (juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]));
+            f.deleteFile();
+            juce::FileOutputStream os (f);
+            juce::PNGImageFormat().writeImageToStream (img, os);
+            std::printf ("wrote %s (%dx%d)\n", f.getFullPathName().toRawUTF8(), img.getWidth(), img.getHeight());
+        }
+    }
     std::printf (failures ? "FAILED\n" : "OK\n");
     return failures;
 }

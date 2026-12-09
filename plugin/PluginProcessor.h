@@ -59,6 +59,9 @@ private:
     std::atomic<float>* pLoad = nullptr;
     std::atomic<float>* pOut = nullptr;
     std::atomic<float>* pQuality = nullptr;
+    std::atomic<float>* pPower = nullptr;
+    juce::AudioBuffer<float> dry;
+    juce::LinearSmoothedValue<float> powerGain { 1.0f };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (StandelProcessor)
 };

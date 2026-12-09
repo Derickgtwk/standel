@@ -27,22 +27,26 @@ juce_add_plugin(Standel25L15
   AU_MAIN_TYPE kAudioUnitType_Effect
   FORMATS ${STANDEL_FORMATS})
 
-target_sources(Standel25L15 PRIVATE PluginProcessor.cpp)
+juce_add_binary_data(StandelFonts SOURCES
+  fonts/ArchivoBlack-Regular.ttf
+  fonts/Yellowtail-Regular.ttf)
+
+target_sources(Standel25L15 PRIVATE PluginProcessor.cpp PluginEditor.cpp)
 target_compile_definitions(Standel25L15 PUBLIC
   JUCE_WEB_BROWSER=0
   JUCE_USE_CURL=0
   JUCE_VST3_CAN_REPLACE_VST2=0
   JUCE_DISPLAY_SPLASH_SCREEN=0)
 target_link_libraries(Standel25L15
-  PRIVATE standel_core juce::juce_audio_utils juce::juce_dsp
+  PRIVATE standel_core StandelFonts juce::juce_audio_utils juce::juce_dsp
   PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 # Headless smoke test (optional)
 option(STANDEL_BUILD_PLUGIN_TEST "Build the headless plugin smoke test" OFF)
 if(STANDEL_BUILD_PLUGIN_TEST)
   juce_add_console_app(StandelPluginSmokeTest PRODUCT_NAME "StandelPluginSmokeTest")
-  target_sources(StandelPluginSmokeTest PRIVATE PluginSmokeTest.cpp PluginProcessor.cpp)
+  target_sources(StandelPluginSmokeTest PRIVATE PluginSmokeTest.cpp PluginProcessor.cpp PluginEditor.cpp)
   target_compile_definitions(StandelPluginSmokeTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
-  target_link_libraries(StandelPluginSmokeTest PRIVATE standel_core juce::juce_audio_utils juce::juce_dsp
+  target_link_libraries(StandelPluginSmokeTest PRIVATE standel_core StandelFonts juce::juce_audio_utils juce::juce_dsp
     juce::juce_recommended_config_flags)
 endif()

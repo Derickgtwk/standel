@@ -24,6 +24,18 @@ O foco desta primeira versão é o **DSP**: a interface é a genérica do JUCE
 Detalhes da modelagem, calibração e validação contra as tensões medidas no
 esquemático: [docs/MODELO.md](docs/MODELO.md).
 
+## Interface
+
+![Interface](docs/img/gui.png)
+
+Desenhada a partir do painel do 25L15: bandeja verde martelada com paredes
+douradas, serigrafia dourada, knobs chicken-head pretos e chave POWER ON
+(desligada = bypass). Tudo é desenhado em vetor/procedural, então fica nítido
+em qualquer tamanho (a janela é redimensionável). Os ajustes de estúdio
+(nível de entrada/saída, carga e oversampling) ficam nas plaquinhas de
+alumínio abaixo do painel. Duplo clique num knob volta ao padrão.
+Fontes: Archivo Black (OFL) e Yellowtail (Apache 2.0), em `plugin/fonts/`.
+
 ## Controles
 
 - **Input level**: ganho digital antes do amp (0 dBFS = 2 V de pico no jack). Um
@@ -33,6 +45,7 @@ esquemático: [docs/MODELO.md](docs/MODELO.md).
 - **Bass / Treble**: controles reais do laço de realimentação.
 - **Contour**: corte de médios (.0047 + reostato 250k no meio da ponte 220k/220k).
 - **Hi Cut**: corte de agudos (reostato 1M + .001 no topo do Volume).
+- **Power**: chave POWER ON. Desligada, o plugin passa o sinal seco (bypass).
 - **Output load**: carga resistiva de 8 Ω (padrão) ou carga reativa do JBL D130.
   A saída é sempre a tensão no secundário do trafo, sem emulação de gabinete:
   use um IR ou plugin de falante depois.

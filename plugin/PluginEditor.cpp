@@ -10,7 +10,7 @@ namespace standel_ui
 // ---------------------------------------------------------------- palette
 namespace col
 {
-    const Colour gold      { 0xffeec779 };   // silkscreen
+    const Colour gold      { 0xfff4dc9c };   // silkscreen
     const Colour goldDeep  { 0xffb0862f };
     const Colour goldShade { 0xff3a2a08 };
     const Colour brass     { 0xffc9a24a };
@@ -22,7 +22,7 @@ namespace lay
     constexpr float trimTop = 76.0f, trimBot = 648.0f;
     const Rectangle<float> tray     { 26.0f, 90.0f, 1148.0f, 262.0f };   // outer lip
     const Rectangle<float> floor    { 54.0f, 113.0f, 1092.0f, 223.0f };  // hammertone floor
-    constexpr float knobY = 242.0f, labelY = 158.0f, numR = 64.0f, knobSize = 124.0f;
+    constexpr float knobY = 242.0f, labelY = 158.0f, numR = 67.0f, knobSize = 124.0f;
     const float knobX[] = { 252.0f, 423.0f, 594.0f, 765.0f, 936.0f };
     const char* knobLabel[] = { "VOLUME", "TREBLE", "BASS", "CONTOUR", "HI CUT" };
     const Point<float> jack { 128.0f, 240.0f }, power { 1084.0f, 242.0f };
@@ -114,7 +114,7 @@ static PixelARGB trimAt (float x, float y, float top, float bottom)
 // Green hammertone: lit height field of dimples with metallic flecks
 static float hammerHeight (float x, float y)
 {
-    return (0.18f * vnoise (x * 0.2f, y * 0.2f, 30) + 0.50f * vnoise (x * 0.55f, y * 0.55f, 31) + 0.32f * vnoise (x * 1.25f, y * 1.25f, 32)
+    return (0.18f * vnoise (x * 0.2f, y * 0.2f, 30) + 0.50f * vnoise (x * 0.85f, y * 0.85f, 31) + 0.32f * vnoise (x * 1.8f, y * 1.8f, 32)
          + 0.18f * vnoise (x * 2.6f, y * 2.6f, 33)) * (1.0f / 1.18f);
 }
 
@@ -205,85 +205,137 @@ static Path chickenHeadPath()
 {
     // pointing up, centre at origin: long tapered nose, broad rounded tail
     Path p;
-    p.startNewSubPath (-3.4f, -44.0f);
-    p.quadraticTo (0.0f, -49.0f, 3.4f, -44.0f);
-    p.cubicTo (8.0f, -26.0f, 14.5f, -6.0f, 15.5f, 10.0f);
+    p.startNewSubPath (-3.4f, -41.0f);
+    p.quadraticTo (0.0f, -46.0f, 3.4f, -41.0f);
+    p.cubicTo (8.0f, -24.0f, 14.5f, -6.0f, 15.5f, 10.0f);
     p.cubicTo (16.0f, 22.0f, 9.0f, 29.0f, 0.0f, 29.0f);
     p.cubicTo (-9.0f, 29.0f, -16.0f, 22.0f, -15.5f, 10.0f);
-    p.cubicTo (-14.5f, -6.0f, -8.0f, -26.0f, -3.4f, -44.0f);
+    p.cubicTo (-14.5f, -6.0f, -8.0f, -24.0f, -3.4f, -41.0f);
     p.closeSubPath();
     return p;
 }
 
 static void drawChickenHead (Graphics& g, Point<float> c, float angle, float scale, bool hover)
 {
-    const auto toWorld = AffineTransform::scale (scale).rotated (angle).translated (c);
-    const float R = 26.0f * scale;
+    // Seen from slightly above and in front: heights project upward on screen,
+    // so the front (lower) side walls of the skirt and the pointer are visible.
+    const float R = 25.0f * scale;
+    const float hs = 5.0f * scale;            // skirt height (projected)
+    const float hp = 5.5f * scale;            // pointer height above the skirt (projected)
+    const Point<float> skirtTop = c.translated (0.0f, -hs);
+    const Point<float> top = c.translated (0.0f, -hs - hp);
+    const auto rot = AffineTransform::rotation (angle);
+    auto bodyAt = [&] (Point<float> centre) { Path p = chickenHeadPath(); p.applyTransform (AffineTransform::scale (scale).rotated (angle).translated (centre)); return p; };
 
-    // round skirt
+    // contact shadow + long soft shadow (light from the upper left)
     {
-        Path skirt; skirt.addEllipse (c.x - R, c.y - R, 2 * R, 2 * R);
-        DropShadow (Colours::black.withAlpha (0.8f), (int) (9 * scale), { (int) (3 * scale), (int) (6 * scale) }).drawForPath (g, skirt);
-        ColourGradient sg (Colour (0xff2c2c2e), c.x - R * 0.5f, c.y - R * 0.7f, Colour (0xff050505), c.x + R * 0.6f, c.y + R, true);
-        g.setGradientFill (sg);
-        g.fillPath (skirt);
-        // bevel highlight on the upper-left rim, warm reflection of the gold tray lower-right
-        g.setColour (Colours::white.withAlpha (0.22f));
-        Path rim; rim.addCentredArc (c.x, c.y, R - 1.2f * scale, R - 1.2f * scale, 0.0f, -2.4f, -0.5f, true);
-        g.strokePath (rim, PathStrokeType (1.6f * scale, PathStrokeType::curved, PathStrokeType::rounded));
-        g.setColour (Colour (0xffd9a640).withAlpha (0.22f));
-        Path rim2; rim2.addCentredArc (c.x, c.y, R - 1.2f * scale, R - 1.2f * scale, 0.0f, 1.9f, 3.0f, true);
-        g.strokePath (rim2, PathStrokeType (1.4f * scale, PathStrokeType::curved, PathStrokeType::rounded));
+        Path sh = bodyAt (c.translated (2.0f * scale, 3.0f * scale));
+        sh.addEllipse (c.x - R, c.y - R, 2 * R, 2 * R);
+        DropShadow (Colours::black.withAlpha (0.55f), (int) (14 * scale), { (int) (7 * scale), (int) (11 * scale) }).drawForPath (g, sh);
+        DropShadow (Colours::black.withAlpha (0.8f), (int) (4 * scale), { (int) (1 * scale), (int) (2 * scale) }).drawForPath (g, sh);
     }
 
-    // pointer body
-    Path body = chickenHeadPath();
-    body.applyTransform (toWorld);
-    DropShadow (Colours::black.withAlpha (0.75f), (int) (7 * scale), { (int) (4 * scale), (int) (7 * scale) }).drawForPath (g, body);
+    // skirt: a short glossy cylinder
+    {
+        Path side;
+        side.addEllipse (c.x - R, c.y - R, 2 * R, 2 * R);
+        side.addRectangle (c.x - R, skirtTop.y, 2 * R, hs);
+        ColourGradient sg (Colour (0xff050505), c.x - R, 0, Colour (0xff050505), c.x + R, 0, false);
+        sg.addColour (0.18, Colour (0xff2a2a2c));
+        sg.addColour (0.30, Colour (0xff8a8a8e));   // vertical specular stripe on the side wall
+        sg.addColour (0.36, Colour (0xff1c1c1e));
+        sg.addColour (0.80, Colour (0xff0e0e0f));
+        sg.addColour (0.90, Colour (0xff5a4520));   // warm reflection of the gold wall
+        g.setGradientFill (sg);
+        g.fillPath (side);
+        ColourGradient tg (Colour (0xff3a3a3d), skirtTop.x - R * 0.6f, skirtTop.y - R * 0.8f, Colour (0xff030303), skirtTop.x + R * 0.5f, skirtTop.y + R, true);
+        g.setGradientFill (tg);
+        g.fillEllipse (skirtTop.x - R, skirtTop.y - R, 2 * R, 2 * R);
+        // polished bevel on the top edge
+        Path rim; rim.addCentredArc (skirtTop.x, skirtTop.y, R - 1.0f * scale, R - 1.0f * scale, 0.0f, -2.6f, -0.2f, true);
+        g.setColour (Colours::white.withAlpha (0.45f));
+        g.strokePath (rim, PathStrokeType (1.1f * scale, PathStrokeType::curved, PathStrokeType::rounded));
+        Path rim2; rim2.addCentredArc (skirtTop.x, skirtTop.y, R - 1.0f * scale, R - 1.0f * scale, 0.0f, 1.7f, 2.9f, true);
+        g.setColour (Colour (0xffe0b45a).withAlpha (0.35f));
+        g.strokePath (rim2, PathStrokeType (1.0f * scale, PathStrokeType::curved, PathStrokeType::rounded));
+    }
 
-    // bakelite: dark with a glossy ridge along the axis
-    const Point<float> left  = Point<float> (-16.0f, 0.0f).transformedBy (AffineTransform::rotation (angle)) * scale + c;
-    const Point<float> right = Point<float> (16.0f, 0.0f).transformedBy (AffineTransform::rotation (angle)) * scale + c;
-    ColourGradient bg (Colour (0xff030303), left, Colour (0xff030303), right, false);
-    bg.addColour (0.30, Colour (0xff1a1a1c));
-    bg.addColour (0.46, Colour (0xff3d3d41));
-    bg.addColour (0.52, Colour (0xff141415));
-    bg.addColour (0.75, Colour (0xff0b0b0c));
+    // pointer side walls: stack the outline from the skirt top up to the top face
+    {
+        const int steps = jmax (4, (int) std::ceil (hp * 1.5f));
+        for (int i = 0; i <= steps; ++i)
+        {
+            const float t = (float) i / (float) steps;
+            const Point<float> p = skirtTop.translated (0.0f, -hp * t);
+            const float v = 6.0f + 22.0f * t;
+            g.setColour (Colour::fromRGB ((uint8) v, (uint8) v, (uint8) (v + 1)));
+            g.fillPath (bodyAt (p));
+        }
+        // a hard specular line where the front wall meets the top face
+        Path edge = bodyAt (top.translated (0.0f, 0.8f * scale));
+        g.setColour (Colours::white.withAlpha (0.10f));
+        g.strokePath (edge, PathStrokeType (1.2f * scale));
+    }
+
+    // top face: black bakelite, glossy ridge along the axis
+    Path body = bodyAt (top);
+    const Point<float> left  = Point<float> (-16.0f, 0.0f).transformedBy (rot) * scale + top;
+    const Point<float> right = Point<float> (16.0f, 0.0f).transformedBy (rot) * scale + top;
+    ColourGradient bg (Colour (0xff050505), left, Colour (0xff050505), right, false);
+    bg.addColour (0.22, Colour (0xff141416));
+    bg.addColour (0.44, Colour (0xff2e2e32));
+    bg.addColour (0.50, Colour (0xff0c0c0d));
+    bg.addColour (0.78, Colour (0xff080809));
     g.setGradientFill (bg);
     g.fillPath (body);
 
-    // top-face specular streak (light from the upper left)
+    // broad soft reflection on the left flank, crisp white highlight on its edge
     Path streak;
     streak.startNewSubPath (-2.0f, -40.0f);
     streak.cubicTo (-5.0f, -22.0f, -9.0f, -4.0f, -9.6f, 12.0f);
     streak.cubicTo (-9.6f, 19.0f, -6.5f, 23.0f, -4.2f, 23.0f);
     streak.cubicTo (-4.2f, 8.0f, -2.8f, -18.0f, -2.0f, -40.0f);
     streak.closeSubPath();
-    streak.applyTransform (toWorld);
-    const Point<float> sTop = Point<float> (0.0f, -40.0f).transformedBy (AffineTransform::rotation (angle)) * scale + c;
-    const Point<float> sBot = Point<float> (0.0f, 22.0f).transformedBy (AffineTransform::rotation (angle)) * scale + c;
-    ColourGradient sg (Colours::white.withAlpha (0.05f), sTop, Colours::white.withAlpha (0.05f), sBot, false);
-    sg.addColour (0.55, Colours::white.withAlpha (hover ? 0.42f : 0.32f));
+    streak.applyTransform (AffineTransform::scale (scale).rotated (angle).translated (top));
+    const Point<float> sTop = Point<float> (0.0f, -40.0f).transformedBy (rot) * scale + top;
+    const Point<float> sBot = Point<float> (0.0f, 22.0f).transformedBy (rot) * scale + top;
+    ColourGradient sg (Colours::white.withAlpha (0.08f), sTop, Colours::white.withAlpha (0.02f), sBot, false);
+    sg.addColour (0.45, Colours::white.withAlpha (hover ? 0.36f : 0.26f));
     g.setGradientFill (sg);
     g.fillPath (streak);
 
-    // ridge line + outline
-    Path ridge;
-    ridge.startNewSubPath (0.0f, -42.0f);
-    ridge.lineTo (0.0f, 22.0f);
-    ridge.applyTransform (toWorld);
-    g.setColour (Colours::white.withAlpha (0.10f));
-    g.strokePath (ridge, PathStrokeType (0.9f * scale));
-    g.setColour (Colour (0xffc99a3a).withAlpha (0.18f));
-    g.strokePath (body, PathStrokeType (0.8f * scale));
+    {
+        // edge glints: white on the side facing the light, gold on the far side
+        Graphics::ScopedSaveState ss (g);
+        g.reduceClipRegion (body);
+        const Point<float> lightDir (-0.6f, -0.8f);
+        Path outline = body;
+        ColourGradient eg (Colours::white.withAlpha (0.75f), top + lightDir * (30.0f * scale),
+                           Colours::white.withAlpha (0.0f), top - lightDir * (10.0f * scale), false);
+        g.setGradientFill (eg);
+        g.strokePath (outline, PathStrokeType (1.6f * scale));
+        ColourGradient wg (Colour (0xffe8bc5e).withAlpha (0.0f), top, Colour (0xffe8bc5e).withAlpha (0.55f),
+                           top - lightDir * (30.0f * scale), false);
+        g.setGradientFill (wg);
+        g.strokePath (outline, PathStrokeType (1.8f * scale));
+    }
 
-    // centre boss (screw cap)
-    const float b = 7.0f * scale;
-    ColourGradient cg (Colour (0xff3a3a3d), c.x - b, c.y - b, Colour (0xff050505), c.x + b, c.y + b, false);
-    g.setGradientFill (cg);
-    g.fillEllipse (c.x - b, c.y - b, 2 * b, 2 * b);
+    // fine axis ridge
+    Path ridge;
+    ridge.startNewSubPath (0.0f, -41.0f);
+    ridge.lineTo (0.0f, 24.0f);
+    ridge.applyTransform (AffineTransform::scale (scale).rotated (angle).translated (top));
     g.setColour (Colours::white.withAlpha (0.12f));
-    g.drawEllipse (c.x - b, c.y - b, 2 * b, 2 * b, 0.7f * scale);
+    g.strokePath (ridge, PathStrokeType (0.8f * scale));
+
+    // centre boss
+    const float bR = 6.5f * scale;
+    ColourGradient cg (Colour (0xff45454a), top.x - bR, top.y - bR, Colour (0xff030303), top.x + bR, top.y + bR, false);
+    g.setGradientFill (cg);
+    g.fillEllipse (top.x - bR, top.y - bR, 2 * bR, 2 * bR);
+    g.setColour (Colours::white.withAlpha (0.35f));
+    Path bossRim; bossRim.addCentredArc (top.x, top.y, bR, bR, 0.0f, -2.4f, -0.6f, true);
+    g.strokePath (bossRim, PathStrokeType (0.8f * scale));
 }
 
 static void drawSmallChromeKnob (Graphics& g, Point<float> c, float angle, float R, bool hover)
@@ -324,7 +376,17 @@ static void drawSmallChromeKnob (Graphics& g, Point<float> c, float angle, float
 
 static void drawBatToggle (Graphics& g, Point<float> c, bool on, float s)
 {
-    drawHexNut (g, c, 17.0f * s);
+    // thin round lock washer under the nut
+    {
+        const float wr = 23.0f * s;
+        g.setColour (Colours::black.withAlpha (0.5f));
+        g.fillEllipse (c.x - wr + 1.5f * s, c.y - wr + 3.0f * s, 2 * wr, 2 * wr);
+        ColourGradient wg (Colour (0xffe8ecef), c.x - wr, c.y - wr, Colour (0xff3f444a), c.x + wr, c.y + wr, false);
+        wg.addColour (0.6, Colour (0xff8d949b));
+        g.setGradientFill (wg);
+        g.fillEllipse (c.x - wr, c.y - wr, 2 * wr, 2 * wr);
+    }
+    drawHexNut (g, c, 19.0f * s);
     // threaded bushing
     const float br = 8.5f * s;
     ColourGradient bg (Colour (0xffeef1f4), c.x - br, c.y - br, Colour (0xff4b5157), c.x + br, c.y + br, false);
@@ -460,7 +522,7 @@ static Image hammertone (Rectangle<float> area, float s)
             const float island = sstep (0.46f, 0.70f, h);
             const float sheen = vnoise (x * 0.012f, y * 0.03f, 42);
             const float flake = rnd ((int) (x * 3.0f), (int) (y * 3.0f), 41);
-            float r = 10.0f + 34.0f * island, g = 52.0f + 78.0f * island, b = 42.0f + 50.0f * island;
+            float r = 16.0f + 34.0f * island, g = 50.0f + 58.0f * island, b = 46.0f + 46.0f * island;
             const float lit = (0.62f + 0.6f * diff) * (0.85f + 0.3f * sheen);
             r *= lit; g *= lit; b *= lit;
             const float sp = 55.0f * spec + (flake > 0.985f ? 45.0f * flake : 0.0f);
@@ -904,6 +966,19 @@ void StandelEditor::paint (Graphics& g)
         drawHandle (bg);
         drawUtilityPlate (bg, lay::plateL, true);
         drawUtilityPlate (bg, lay::plateR, false);
+        // overall lighting: a warm key light from above the panel, falling off to the corners
+        {
+            const float W = (float) baseW, H = (float) baseH;
+            ColourGradient key (Colour (0xffffe2a0).withAlpha (0.07f), W * 0.45f, H * 0.28f,
+                                Colours::transparentBlack, W * 0.45f, H * 0.95f, true);
+            bg.setGradientFill (key);
+            bg.fillRect (0.0f, 0.0f, W, H);
+            ColourGradient vig (Colours::transparentBlack, W * 0.5f, H * 0.42f,
+                                Colours::black.withAlpha (0.42f), 0.0f, H * 1.05f, true);
+            vig.addColour (0.55, Colours::transparentBlack);
+            bg.setGradientFill (vig);
+            bg.fillRect (0.0f, 0.0f, W, H);
+        }
         background = img;
         backgroundScale = s;
     }
